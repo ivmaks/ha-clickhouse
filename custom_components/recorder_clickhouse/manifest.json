@@ -1,0 +1,13 @@
+{
+  "domain": "recorder_clickhouse",
+  "name": "ClickHouse Recorder Backend",
+  "version": "0.1.0",
+  "documentation": "https://github.com/ivmaks/ha-clickhouse",
+  "issue_tracker": "https://github.com/ivmaks/ha-clickhouse/issues",
+  "codeowners": ["@ivmaks"],
+  "requirements": ["clickhouse-connect==1.14.0"],
+  "dependencies": [],
+  "after_dependencies": ["http", "websocket_api"],
+  "iot_class": "local_push",
+  "integration_type": "system"
+}

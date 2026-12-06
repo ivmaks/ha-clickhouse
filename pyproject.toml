@@ -1,0 +1,20 @@
+[project]
+name = "ha-clickhouse-recorder"
+version = "0.1.0"
+description = "ClickHouse recorder backend for Home Assistant"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+readme = "README.en.md"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = ["tmp", "deploy"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]

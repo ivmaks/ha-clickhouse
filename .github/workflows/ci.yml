@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install tooling
+        run: pip install -r requirements_dev.txt
+      - name: Lint
+        run: ruff check --select F,E9 .
+      - name: Unit tests
+        run: python -m unittest discover -s tests -t .
+
+  integration:
+    # Podman on hosted runners is best-effort; the integration test is the
+    # source of truth locally (`./scripts/run_integration_test.sh`).
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Podman
+        run: sudo apt-get update && sudo apt-get install -y podman
+      - name: ClickHouse integration test
+        run: ./scripts/run_integration_test.sh

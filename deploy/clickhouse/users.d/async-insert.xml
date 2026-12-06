@@ -1,0 +1,14 @@
+<clickhouse>
+  <!-- Recommended for Home Assistant: smooths write bursts without creating
+       one tiny part per batch. Keep wait_for_async_insert=1 so client errors
+       are still reported (at the cost of waiting for the flush). -->
+  <profiles>
+    <default>
+      <async_insert>1</async_insert>
+      <wait_for_async_insert>1</wait_for_async_insert>
+      <async_insert_busy_timeout_min_ms>1000</async_insert_busy_timeout_min_ms>
+      <async_insert_busy_timeout_max_ms>2000</async_insert_busy_timeout_max_ms>
+      <async_insert_max_data_size>10485760</async_insert_max_data_size>
+    </default>
+  </profiles>
+</clickhouse>

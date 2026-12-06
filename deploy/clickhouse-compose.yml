@@ -1,0 +1,28 @@
+services:
+  clickhouse:
+    image: docker.io/clickhouse/clickhouse-server:25.8
+    container_name: clickhouse
+    restart: unless-stopped
+    # Keep the native/HTTP ports on the loopback interface; Home Assistant
+    # talks to ClickHouse over the local network, never over the internet.
+    ports:
+      - "127.0.0.1:8123:8123"
+      - "127.0.0.1:9000:9000"
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    environment:
+      CLICKHOUSE_DB: ha
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-ha}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?set CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    volumes:
+      - ./clickhouse/data:/var/lib/clickhouse
+      - ./clickhouse/logs:/var/log/clickhouse-server
+      - ./clickhouse/users.d/async-insert.xml:/etc/clickhouse-server/users.d/async-insert.xml:ro
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:8123/ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
