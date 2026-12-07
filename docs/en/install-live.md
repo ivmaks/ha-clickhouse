@@ -1,9 +1,10 @@
 # Installing in a live Home Assistant
 
-Tested with HA **2026.11.x** and ClickHouse **25.8 LTS**; the DDL is compatible
-with **26.4 / 26.5** (deployed on 26.5.7.64). Both installation variants
-(overlay and shim) were verified on HA 2026.11.2 + ClickHouse 25.8.33.6. The
-backend needs `clickhouse-connect==1.14.0` (installed from `manifest.json`).
+Tested with HA **2026.12.0 / 2026.11.2** and ClickHouse **25.8 LTS / 26.4 / 26.5**
+(deployed on 26.5.7.64). Both installation variants (overlay and shim) were
+verified on HA 2026.11.2 + ClickHouse 25.8.33.6; HA 2026.12.0 was verified
+separately. The backend needs `clickhouse-connect==1.14.0` (installed from
+`manifest.json`).
 
 > This is an unofficial recorder backend. Take an HA snapshot and a backup of
 > the current recorder database first. Rollback is described in §8.
@@ -12,7 +13,7 @@ backend needs `clickhouse-connect==1.14.0` (installed from `manifest.json`).
 
 | Component | Requirement |
 |---|---|
-| Home Assistant | 2026.11.x (tested), Python 3.13 |
+| Home Assistant | 2026.12.x / 2026.11.x (tested 2026.12.0 and 2026.11.2), Python 3.13 / 3.14 |
 | ClickHouse | 25.8 LTS (tests), 26.4 / 26.5 (DDL-compatible; deployed on 26.5.7.64) |
 | Resources | 2 vCPU / 4 GB RAM for a home install; disk size for the history volume and 5-year TTL |
 | Network | HA → CH over HTTP 8123 (or HTTPS); CH must not be public |
@@ -38,19 +39,37 @@ is generated in hex: base64 may contain `/`, which breaks `db_url`.
 `users.d/async-insert.xml` enables `async_insert` (README §8.0). Ports are bound
 to `127.0.0.1`; adjust the bind address and firewall if HA runs elsewhere.
 
-The `ha` user needs access to `system.parts`, otherwise downsampling and old
-partition drops fail with `Not enough privileges`:
+The `ha` user needs schema and system-table grants:
 
 ```sql
-GRANT SELECT ON system.parts TO ha;
+GRANT ALL ON ha.*;
+GRANT SELECT ON system.*;
+GRANT SHOW COLUMNS ON ha.*;
 ```
 
-If the user is defined in `users.d`/`users.xml`, the SQL grant will not persist
-(`users_xml` is read-only) — add this to the user block instead:
+`GRANT ALL ON ha.*` does not include `SHOW COLUMNS`; without it
+`clickhouse-connect` cannot insert rows and fails with
+`Not enough privileges: SHOW COLUMNS`. `SELECT ON system.*` is needed for
+`system.parts` (downsampling/purge) and `system.settings`.
+
+For migration, these source grants are required (remove them afterwards):
+
+```sql
+GRANT READ ON MYSQL;
+GRANT CREATE TEMPORARY TABLE ON *.*;
+```
+
+If the user is defined in `users.d`/`users.xml`, SQL grants will not persist
+(`users_xml` is read-only) — add them to the user block:
 
 ```xml
 <grants>
-  <query>GRANT SELECT ON system.parts</query>
+  <query>GRANT ALL ON ha.*</query>
+  <query>GRANT SELECT ON system.*</query>
+  <query>GRANT SHOW COLUMNS ON ha.*</query>
+  <!-- migration only -->
+  <query>GRANT READ ON MYSQL</query>
+  <query>GRANT CREATE TEMPORARY TABLE ON *.*</query>
 </grants>
 ```
 
@@ -109,7 +128,7 @@ HA installs manifest `requirements` into its venv at startup, but the container
 venv is ephemeral. Build an image:
 
 ```dockerfile
-FROM ghcr.io/home-assistant/home-assistant:2026.11.3
+FROM ghcr.io/home-assistant/home-assistant:2026.12.0
 RUN pip install --no-cache-dir clickhouse-connect==1.14.0
 ```
 
@@ -187,18 +206,40 @@ retention.
    Start MySQL 8.4 in a container for the restore, or use any available instance.
 4. Import into ClickHouse:
    ```bash
-   python scripts/import_ha_mysql.py \
-     --mysql-host 127.0.0.1 --mysql-port 3307 \
-     --mysql-user root --mysql-password "$MYSQL_PASSWORD" \
+   python3 scripts/import_ha_mysql.py \
+     --mysql-host 127.0.0.1 --mysql-port 3306 \
+     --mysql-user ha_ro --mysql-password-file /run/secrets/mysql_ha_ro \
      --mysql-database homeassistant \
-     --ch-url http://127.0.0.1:8123 \
-     --ch-user ha --ch-password "$CLICKHOUSE_PASSWORD" \
+     --ch-url http://127.0.0.1:8124 \
+     --ch-user ha --ch-password-file /run/secrets/ch_ha \
      --state-chunk 2000 --chunk-size 2000000 \
      --import-ha-statistics --no-ttl
    ```
    `--import-ha-statistics` copies HA's hourly/5-minute statistics exactly.
    `--no-ttl` keeps the full history during the import.
 5. Enable the overlay (§3), start HA, check the UI.
+
+**The importer is not idempotent.** Re-running it without cleanup/checkpoints
+inserts states/events/statistics again. If it fails on the final daily rollup,
+do not rerun the whole script; fix the cause and finish daily rollups separately.
+Take CH and MySQL snapshots before a production migration.
+
+### 7.1 Migration security
+
+- Use a dedicated MySQL user with `SELECT` only on `homeassistant`; do not use
+  `root`.
+- Pass secrets through `--mysql-password-file` and `--ch-password-file`, not
+  through shell history or process arguments.
+- The script sets `log_queries=0` for its requests, so the
+  `mysql(..., 'password')` text is not written to `system.query_log`. While a
+  request is running it is still visible in `system.processes`/`SHOW
+  PROCESSLIST`; restrict that access and run the import in a maintenance
+  window.
+- After the import, remove `GRANT READ ON MYSQL` and
+  `GRANT CREATE TEMPORARY TABLE ON *.*`, and rotate the temporary MySQL
+  password.
+- Never store passwords in `configuration.yaml`; use `!secret` and a
+  `secrets.yaml` with restricted permissions.
 
 SQLite: `sqlite3` → TSV/CSV → `clickhouse-client --query "INSERT ... FORMAT TSV"`
 or the `sqlite` table function; column mapping is the same.
@@ -217,6 +258,9 @@ or the `sqlite` table function; column mapping is the same.
   `BACKUP TABLE ha.states TO Disk(...)`.
 * HA snapshots do **not** include ClickHouse — add a separate step.
 * Downsampling: raw 30 days → `states_5m`; hard TTL 5 years; job every 6 hours.
+  On the first start after migration, old raw partitions are downsampled and
+  dropped: full raw history is not kept in `states`; history older than 30 days
+  lives in `states_5m`.
 * Statistics: 5-minute/hourly/daily — 5 years; job every 5 minutes.
 * Monitoring:
   ```sql
@@ -238,3 +282,7 @@ or the `sqlite` table function; column mapping is the same.
 | Statistics not updating | job runs every 5 minutes; check `statistics_watermark` and logs |
 | `Code: 81 UNKNOWN_DATABASE` | `database` in `db_url` does not match the DDL |
 | `Code: 516 AUTHENTICATION_FAILED` | wrong password in `db_url`/`clickhouse.password`, or the user lacks access to the `ha` database |
+| `Not enough privileges: SHOW COLUMNS` | add `GRANT SHOW COLUMNS ON ha.*` |
+| `Caught blocking call ... get_from_cache_threadsafe` | stale overlay; update to the build that returns a cache miss on the event loop |
+| `AttributeError: ... statistics_meta_manager` | HA 2026.12+; update the overlay with `_StatisticsMetaManager` |
+| `ModuleNotFoundError: custom_components` during migration | update `scripts/import_ha_mysql.py` (it adds the repo root to `sys.path`) |

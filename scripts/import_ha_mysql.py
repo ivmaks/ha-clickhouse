@@ -8,12 +8,17 @@ stock MySQL database without extra indexes and keeps ClickHouse parts bounded.
 
 Example (both databases reachable from the ClickHouse server):
 
-    python scripts/import_ha_mysql.py \
-        --mysql-host 127.0.0.1 --mysql-port 3307 \
-        --mysql-password "$MYSQL_PASSWORD" \
-        --ch-url http://127.0.0.1:8123 \
-        --ch-user ha --ch-password "$CLICKHOUSE_PASSWORD" \
+    python3 scripts/import_ha_mysql.py \
+        --mysql-host 127.0.0.1 --mysql-port 3306 \
+        --mysql-user ha_ro --mysql-password-file /run/secrets/mysql_ha_ro \
+        --ch-url http://127.0.0.1:8124 \
+        --ch-user ha --ch-password-file /run/secrets/ch_ha \
         --chunk-size 2000000
+
+The importer sets ``log_queries=0`` so MySQL credentials embedded in the
+``mysql()`` table function are not written to ``system.query_log``. Use a
+dedicated read-only MySQL user and remove the temporary MYSQL/TEMPORARY TABLE
+grants after the import.
 
 The script creates the ClickHouse schema if missing, stages the lookup tables
 (states_meta, state_attributes, event_types, event_data), imports states and
@@ -63,8 +68,9 @@ class ClickHouse:
         self, sql: str, params: dict[str, Any] | None = None, *, timeout: int = 7200
     ) -> str:
         # No default database: the DDL creates it, and every statement uses
-        # fully qualified names.
-        query: dict[str, Any] = {}
+        # fully qualified names. Do not persist migration queries in
+        # system.query_log: mysql() contains the MySQL credentials.
+        query: dict[str, Any] = {"log_queries": "0", "log_query_threads": "0"}
         for key, value in (params or {}).items():
             if isinstance(value, datetime):
                 value = value.astimezone(UTC).strftime("%Y-%m-%d %H:%M:%S")
@@ -214,10 +220,18 @@ def main() -> int:  # noqa: PLR0915
     parser.add_argument("--mysql-port", type=int, default=3306)
     parser.add_argument("--mysql-user", default="root")
     parser.add_argument("--mysql-password", default="")
+    parser.add_argument(
+        "--mysql-password-file",
+        help="read the MySQL password from a file instead of the command line",
+    )
     parser.add_argument("--mysql-database", default="homeassistant")
     parser.add_argument("--ch-url", default="http://127.0.0.1:8123")
     parser.add_argument("--ch-user", default="default")
     parser.add_argument("--ch-password", default="")
+    parser.add_argument(
+        "--ch-password-file",
+        help="read the ClickHouse password from a file instead of the command line",
+    )
     parser.add_argument("--database", default="ha")
     parser.add_argument("--chunk-size", type=int, default=2_000_000, help="events chunk")
     parser.add_argument(
@@ -241,6 +255,10 @@ def main() -> int:  # noqa: PLR0915
         help="remove states/events TTL before importing (keeps the full history)",
     )
     args = parser.parse_args()
+    if args.mysql_password_file:
+        args.mysql_password = Path(args.mysql_password_file).read_text().strip()
+    if args.ch_password_file:
+        args.ch_password = Path(args.ch_password_file).read_text().strip()
 
     ch = ClickHouse(args.ch_url, args.database, args.ch_user, args.ch_password)
     schema = _render_schema(SCHEMA.read_text(encoding="utf-8"), args.database)

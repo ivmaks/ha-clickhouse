@@ -1,9 +1,9 @@
 # Установка в живой Home Assistant
 
-Проверено на HA **2026.11.x** и ClickHouse **25.8 LTS**; DDL совместим с
-**26.4 / 26.5** (эксплуатируется на 26.5.7.64). Оба варианта установки
-(overlay и shim) проверены на HA 2026.11.2 + ClickHouse 25.8.33.6. Понадобится
-`clickhouse-connect==1.14.0` (ставится из `manifest.json`).
+Проверено на HA **2026.12.0 / 2026.11.2** и ClickHouse **25.8 LTS / 26.4 / 26.5**
+(эксплуатируется на 26.5.7.64). Оба варианта установки (overlay и shim)
+проверены на HA 2026.11.2 + ClickHouse 25.8.33.6; HA 2026.12.0 проверен
+отдельно. Понадобится `clickhouse-connect==1.14.0` (ставится из `manifest.json`).
 
 > Это неофициальный бэкенд recorder. Перед установкой сделайте снапшот HA и
 > резервную копию текущей БД recorder (SQLite/MySQL). Откат описан в §8.
@@ -12,7 +12,7 @@
 
 | Компонент | Требование |
 |---|---|
-| Home Assistant | 2026.11.x (проверено), Python 3.13 |
+| Home Assistant | 2026.12.x / 2026.11.x (проверено 2026.12.0 и 2026.11.2), Python 3.13 / 3.14 |
 | ClickHouse | 25.8 LTS (тесты), 26.4 / 26.5 (DDL-совместимы; эксплуатация на 26.5.7.64) |
 | Ресурсы | 2 vCPU / 4 ГБ RAM на CH для бытового инстанса; диск — под объём истории и 5-летний TTL |
 | Сеть | HA → CH по HTTP 8123 (или HTTPS), CH не должен смотреть в интернет |
@@ -39,19 +39,37 @@ Compose создаёт пользователя `ha` и удаляет `default`
 Порты опубликованы только на `127.0.0.1`; если HA в другом контейнере/хосте,
 поправьте bind и используйте firewall.
 
-Пользователю `ha` нужен доступ к `system.parts` — иначе прореживание и
-удаление старых партиций падают с `Not enough privileges`:
+Пользователю `ha` нужны гранты на схему и служебные таблицы:
 
 ```sql
-GRANT SELECT ON system.parts TO ha;
+GRANT ALL ON ha.*;
+GRANT SELECT ON system.*;
+GRANT SHOW COLUMNS ON ha.*;
 ```
 
-Если пользователь описан в `users.d`/`users.xml`, SQL-грант не применится
-(`users_xml` read-only) — добавьте в его блок:
+`GRANT ALL ON ha.*` не покрывает `SHOW COLUMNS`; без него `clickhouse-connect`
+не может вставлять строки и падает с `Not enough privileges: SHOW COLUMNS`.
+`SELECT ON system.*` нужен для `system.parts` (прореживание/purge) и
+`system.settings`.
+
+Для миграции дополнительно нужны source-гранты (удалить после импорта):
+
+```sql
+GRANT READ ON MYSQL;
+GRANT CREATE TEMPORARY TABLE ON *.*;
+```
+
+Если пользователь описан в `users.d`/`users.xml`, SQL-гранты не сохранятся
+(`users_xml` read-only) — добавьте их в его блок:
 
 ```xml
 <grants>
-  <query>GRANT SELECT ON system.parts</query>
+  <query>GRANT ALL ON ha.*</query>
+  <query>GRANT SELECT ON system.*</query>
+  <query>GRANT SHOW COLUMNS ON ha.*</query>
+  <!-- только на время миграции -->
+  <query>GRANT READ ON MYSQL</query>
+  <query>GRANT CREATE TEMPORARY TABLE ON *.*</query>
 </grants>
 ```
 
@@ -109,7 +127,7 @@ HA ставит `requirements` из manifest в свой venv при старт�
 venv эфемерен. Для постоянной установки соберите образ:
 
 ```dockerfile
-FROM ghcr.io/home-assistant/home-assistant:2026.11.3
+FROM ghcr.io/home-assistant/home-assistant:2026.12.0
 RUN pip install --no-cache-dir clickhouse-connect==1.14.0
 ```
 
@@ -191,18 +209,39 @@ FROM system.parts WHERE database='ha' AND active GROUP BY table;
    доступный инстанс.
 4. Импортируйте в ClickHouse (скрипт сам тянет данные через `mysql()`):
    ```bash
-   python scripts/import_ha_mysql.py \
-     --mysql-host 127.0.0.1 --mysql-port 3307 \
-     --mysql-user root --mysql-password "$MYSQL_PASSWORD" \
+   python3 scripts/import_ha_mysql.py \
+     --mysql-host 127.0.0.1 --mysql-port 3306 \
+     --mysql-user ha_ro --mysql-password-file /run/secrets/mysql_ha_ro \
      --mysql-database homeassistant \
-     --ch-url http://127.0.0.1:8123 \
-     --ch-user ha --ch-password "$CLICKHOUSE_PASSWORD" \
+     --ch-url http://127.0.0.1:8124 \
+     --ch-user ha --ch-password-file /run/secrets/ch_ha \
      --state-chunk 2000 --chunk-size 2000000 \
      --import-ha-statistics --no-ttl
    ```
    `--import-ha-statistics` переносит готовые часовые/5-минутные статистики
    HA (точный parity). `--no-ttl` сохраняет всю историю на время импорта.
 5. Включите overlay (§3), запустите HA, проверьте UI.
+
+**Скрипт не идемпотентен.** Повторный запуск без очистки/чекпоинтов вставит
+states/events/statistics повторно. Если импорт упал на финальном daily-rollup,
+не перезапускайте весь скрипт: сначала исправьте причину, затем досчитайте
+daily отдельно. Для production-миграции делайте снапшот CH и MySQL до старта.
+
+### 7.1 Безопасность миграции
+
+- Используйте отдельного MySQL-пользователя только с `SELECT` на
+  `homeassistant`; не используйте `root`.
+- Передавайте пароли через `--mysql-password-file` и `--ch-password-file`,
+  а не в командной строке/истории shell.
+- Скрипт выставляет `log_queries=0` для своих запросов, поэтому текст
+  `mysql(..., 'password')` не попадает в `system.query_log`. Пока запрос
+  выполняется, он виден в `system.processes`/`SHOW PROCESSLIST`; не давайте
+  этот доступ посторонним и выполняйте импорт в обслуживаемое окно.
+- После импорта удалите `GRANT READ ON MYSQL` и
+  `GRANT CREATE TEMPORARY TABLE ON *.*`, смените пароль временного
+  MySQL-пользователя.
+- Не храните пароли в `configuration.yaml`; используйте `!secret` и
+  `secrets.yaml` с ограниченными правами.
 
 Для SQLite: `sqlite3` → TSV/CSV → `clickhouse-client --query "INSERT ... FORMAT TSV"`
 или `sqlite` table function; схема колонок та же.
@@ -220,6 +259,9 @@ FROM system.parts WHERE database='ha' AND active GROUP BY table;
 * Бэкап CH: снапшот тома `clickhouse/data` или `BACKUP TABLE ha.states TO Disk(...)`.
 * Штатный бэкап HA **не включает** ClickHouse — добавьте отдельный шаг.
 * Прореживание: raw 30 дней → `states_5m`, дальше TTL 5 лет; job раз в 6 часов.
+  При первом старте после миграции старые raw-партиции будут прорежены и
+  удалены: полная сырая история в `states` не сохраняется, история старше
+  30 дней остаётся в `states_5m`.
 * Статистика: 5 минут — 5 лет, час/сутки — 5 лет; job раз в 5 минут.
 * Мониторинг:
   ```sql
@@ -241,3 +283,7 @@ FROM system.parts WHERE database='ha' AND active GROUP BY table;
 | Статистика не обновляется | job раз в 5 минут; проверьте `statistics_watermark` и лог `Statistics job failed` |
 | `Code: 81 UNKNOWN_DATABASE` | не совпадает `database` в `db_url` и DDL; схема создаётся с `ha` либо именем из конфига |
 | `Code: 516 AUTHENTICATION_FAILED` | неверный пароль в `db_url`/`clickhouse.password` или у пользователя нет прав на БД `ha` |
+| `Not enough privileges: SHOW COLUMNS` | добавьте `GRANT SHOW COLUMNS ON ha.*` |
+| `Caught blocking call ... get_from_cache_threadsafe` | старый overlay; обновите код до версии с кэш-промахом, выполняемым в executor |
+| `AttributeError: ... statistics_meta_manager` | HA 2026.12+; обновите overlay до версии с `_StatisticsMetaManager` |
+| `ModuleNotFoundError: custom_components` при миграции | обновите `scripts/import_ha_mysql.py` (добавляет корень репозитория в `sys.path`) |
