@@ -107,7 +107,7 @@ MV агрегируют **на каждый INSERT**: `minState/maxState/avgStat
 | Файл                                          | Ключ               | Значение                                  | Зачем |
 | --------------------------------------------- | ------------------ | ----------------------------------------- | ----- |
 | `custom_components/recorder/manifest.json`    | `domain`           | `recorder`                                | переопределение встроенной интеграции |
-|                                               | `version`          | `0.1.0`                                   | обязательно для custom-интеграций |
+|                                               | `version`          | `0.2.0`                                   | обязательно для custom-интеграций |
 |                                               | `requirements`     | `["clickhouse-connect==1.14.0"]`          | драйвер ставится до импорта overlay |
 |                                               | `dependencies`     | `["http", "websocket_api"]`               | те же, что у встроенного recorder |
 |                                               | `after_dependencies` | `["backup", "hassio"]`                  | не блокировать старт |

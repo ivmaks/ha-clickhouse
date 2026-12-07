@@ -6,13 +6,14 @@ Roadmap to a public release. Items are ordered by priority; P0 blocks release.
 
 ### Packaging and distribution
 
-- [ ] Add `hacs.json` (`name`, `render_readme`, `homeassistant` minimum version).
-- [ ] Add `info.md` for HACS.
-- [ ] Add GitHub remote `ivmaks/ha-clickhouse` and create release tag `v0.2.0`.
-- [ ] Bump `version` in both `custom_components/*/manifest.json`.
-- [ ] Add a GitHub release with source archive; verify HACS install from the tag.
-- [ ] Decide how to present the `recorder` domain override: manual install only
-      or HACS with an explicit warning that this is an unsupported core override.
+- [x] Add GitHub remote `ivmaks/ha-clickhouse` and create release tag `v0.2.0`.
+- [x] Bump `version` in both `custom_components/*/manifest.json` and `pyproject.toml`.
+- [x] Add a GitHub release with the source archive.
+- [x] Decide how to present the `recorder` domain override: **manual install
+      only** for 0.2.0. HACS requires a single `custom_components/<domain>`
+      directory, while overlay mode needs both `recorder` (override) and
+      `recorder_clickhouse` (backend). Listing the repo in HACS would manage
+      only the first directory and install a broken override.
 
 ### CI and compatibility
 
@@ -68,6 +69,15 @@ Roadmap to a public release. Items are ordered by priority; P0 blocks release.
 
 ## P1 — quality and operations
 
+### HACS packaging
+
+- [ ] Move the `recorder` overlay outside `custom_components/` (or ship it as a
+      release asset), so HACS sees exactly one integration.
+- [ ] Add `hacs.json` (`name`, `render_readme`, `homeassistant` minimum version)
+      and `info.md`.
+- [ ] Add brand assets (`brand/icon.png`) and pass HACS validation.
+- [ ] Document the two-step HACS install: HACS installs the backend, the
+      `recorder` override is copied manually.
 - [ ] Cache `statistics_meta` asynchronously instead of always returning a
       cache miss.
 - [ ] Audit every `statistics_meta_manager` call for event-loop safety.
