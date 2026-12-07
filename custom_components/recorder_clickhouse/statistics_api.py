@@ -364,22 +364,41 @@ def _query_hourly(
 def _query_daily(
     storage: Any, ids: Sequence[str], start: datetime, end: datetime
 ) -> list[tuple[Any, ...]]:
+    """Aggregate the hourly table into UTC days.
+
+    Home Assistant keeps only hourly rows and derives day/week/month/year
+    periods from them, so the current (incomplete) day is included. Reading
+    the pre-computed ``statistics_daily`` table instead would drop today and
+    leave ``period: day`` charts one point short until midnight.
+    """
     return storage.query(
         f"""
         SELECT entity_id,
                day,
-               minMerge(min_state)      AS mn,
-               maxMerge(max_state)      AS mx,
-               sumMerge(sum_state)      AS sample_sum,
-               countMerge(samples)      AS n,
-               argMinMerge(first_state) AS first,
-               argMaxMerge(last_state_num) AS last,
-               sumMerge(sin_state) AS sin_sum,
-               sumMerge(cos_state) AS cos_sum
-        FROM {storage.config.statistics_daily_table}
-        WHERE day >= toDate(fromUnixTimestamp64Milli({{start_ms:Int64}}), 'UTC')
-          AND day <  toDate(fromUnixTimestamp64Milli({{end_ms:Int64}}), 'UTC')
-          AND entity_id IN {{ids:Array(String)}}
+               min(mn)                          AS mn,
+               max(mx)                          AS mx,
+               sum(mean_v)                      AS sample_sum,
+               count()                          AS n,
+               argMin(first_v, hour)            AS first,
+               argMax(last_v, hour)             AS last,
+               sum(sin(radians(mean_v)))        AS sin_sum,
+               sum(cos(radians(mean_v)))        AS cos_sum
+        FROM
+        (
+            SELECT entity_id,
+                   toDate(hour, 'UTC')      AS day,
+                   hour,
+                   minMerge(min_state)      AS mn,
+                   maxMerge(max_state)      AS mx,
+                   avgMerge(mean_state)     AS mean_v,
+                   argMinMerge(first_state) AS first_v,
+                   argMaxMerge(last_state_num) AS last_v
+            FROM {storage.config.statistics_table}
+            WHERE hour >= fromUnixTimestamp64Milli({{start_ms:Int64}})
+              AND hour <  fromUnixTimestamp64Milli({{end_ms:Int64}})
+              AND entity_id IN {{ids:Array(String)}}
+            GROUP BY entity_id, hour
+        )
         GROUP BY entity_id, day
         ORDER BY entity_id, day
         """,
@@ -531,25 +550,31 @@ def _render(
         if "state" in types and bucket.last is not None:
             row["state"] = convert(bucket.last)
 
-        if meta.has_sum:
+        if meta.has_sum and bucket.last is not None:
             delta = 0.0
             reset = False
-            if bucket.first is not None and bucket.last is not None:
-                if previous_last is None:
-                    # First bucket of the window: only the in-bucket increment
-                    # is known (the value before the window is unknown).
+            if previous_last is None:
+                # First bucket of the window: only the in-bucket increment is
+                # known. Imported MySQL statistics often have min = NULL, so
+                # first is missing; in that case the first change is unknown.
+                if bucket.first is not None:
                     delta = max(0.0, bucket.last - bucket.first)
-                elif bucket.first < previous_last:
-                    # The meter restarted between buckets: HA marks the bucket
-                    # with last_reset and starts counting from the new value.
-                    reset = True
-                    delta = max(0.0, bucket.last - bucket.first)
-                else:
-                    # Cross-bucket increment: the last sample of the previous
-                    # bucket is the baseline. This is what keeps an hourly
-                    # series with one sample per hour from losing consumption.
-                    delta = max(0.0, bucket.last - previous_last)
-                previous_last = bucket.last
+            elif bucket.first is not None and bucket.first < previous_last:
+                # The meter restarted between buckets: HA marks the bucket
+                # with last_reset and starts counting from the new value.
+                reset = True
+                delta = max(0.0, bucket.last - bucket.first)
+            elif bucket.last < previous_last:
+                # Imported historical rows may not have first/min. Treat a
+                # backward jump as a counter reset instead of a negative delta.
+                reset = True
+                delta = max(0.0, bucket.last)
+            else:
+                # Cross-bucket increment: the last sample of the previous
+                # bucket is the baseline. This keeps change/sum working for
+                # imported rows even when first/min is NULL.
+                delta = max(0.0, bucket.last - previous_last)
+            previous_last = bucket.last
             cumulative += delta
             if "last_reset" in types and reset:
                 row["last_reset"] = epoch(bucket.start)

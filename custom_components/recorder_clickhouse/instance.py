@@ -91,6 +91,36 @@ class ClickHouseRecorder:
         self._db_retry_wait = int(legacy.get("db_retry_wait") or 3)
         self._async_insert_checked = False
         self.async_db_ready: asyncio.Future[bool] = hass.loop.create_future()
+        # HA 2026.12 ``recorder/info`` waits for this future. The overlay must
+        # resolve it as soon as the ClickHouse connection is ready, otherwise
+        # the frontend launch screen never disappears.
+        self.async_db_connected: asyncio.Future[bool] | None = None
+        try:
+            from homeassistant.helpers.recorder import DATA_RECORDER  # noqa: PLC0415
+
+            recorder_data = hass.data.get(DATA_RECORDER)
+            if recorder_data is not None:
+                self.async_db_connected = recorder_data.db_connected
+        except Exception:  # noqa: BLE001 - older HA without RecorderData
+            pass
+        self.migration_in_progress = False
+        self.migration_is_live = False
+        self.is_running = True
+        self.max_backlog = self.config.max_pending_rows
+
+    def _set_db_connected(self, value: bool) -> None:
+        if self.async_db_connected is None:
+            try:
+                from homeassistant.helpers.recorder import DATA_RECORDER  # noqa: PLC0415
+
+                recorder_data = self.hass.data.get(DATA_RECORDER)
+                if recorder_data is not None:
+                    self.async_db_connected = recorder_data.db_connected
+            except Exception:  # noqa: BLE001
+                pass
+        if self.async_db_connected is None or self.async_db_connected.done():
+            return
+        self.async_db_connected.set_result(value)
 
     # -- compatibility attributes -------------------------------------------
     @property
@@ -161,6 +191,7 @@ class ClickHouseRecorder:
                     err,
                 )
                 if attempt >= self._db_max_retries:
+                    self._set_db_connected(False)
                     if not self.async_db_ready.done():
                         self.async_db_ready.set_result(False)
                     return
@@ -172,6 +203,7 @@ class ClickHouseRecorder:
             self.config.port,
             self.config.database,
         )
+        self._set_db_connected(True)
         if not self.async_db_ready.done():
             self.async_db_ready.set_result(True)
         self._start_ingestor()
@@ -281,6 +313,7 @@ class ClickHouseRecorder:
         if self._stopped:
             return
         self._stopped = True
+        self.is_running = False
         if self._ingestor is not None:
             await self._ingestor.async_stop()
         if self._pool is not None:

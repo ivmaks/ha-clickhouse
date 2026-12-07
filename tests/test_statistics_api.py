@@ -101,6 +101,33 @@ class TestRender(unittest.TestCase):
         self.assertEqual(rows[0]["sum"], 1.0)
         self.assertEqual(rows[1]["sum"], 102.0)
 
+    def test_missing_first_uses_previous_last(self) -> None:
+        def b(hour: int, last: float) -> _Bucket:
+            start = datetime(2026, 12, 1, hour, tzinfo=UTC)
+            return _Bucket(
+                start=start,
+                end=_period_end("hour", start),
+                min=None,
+                max=None,
+                mean=None,
+                sample_sum=None,
+                samples=2,
+                first=None,
+                last=last,
+            )
+
+        rows = _render(
+            self.energy,
+            [b(10, 100.0), b(11, 103.0), b(12, 104.0)],
+            {"change", "sum", "state"},
+            None,
+            [],
+        )
+        # The first imported bucket has no baseline; later buckets must still
+        # produce changes from the previous last state.
+        self.assertEqual([row["change"] for row in rows], [0.0, 3.0, 1.0])
+        self.assertEqual([row["sum"] for row in rows], [0.0, 3.0, 4.0])
+
     def test_types_are_respected(self) -> None:
         rows = _render(
             self.temp, [bucket(10, 20.0, 21.0, mean=20.5)], {"mean", "min"}, None, []
