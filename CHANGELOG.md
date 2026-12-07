@@ -4,6 +4,53 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+* HA 2026.12 compatibility: `get_significant_states_serialized` history path
+  and `_StatisticsMetaManager` for `async_list_statistic_ids`.
+* Overlay backup platform (`custom_components/recorder/backup.py`) and the
+  stock `services.yaml`, so backups and recorder services work on HA 2026.12.
+* Migration security: `--mysql-password-file`, `--ch-password-file`, and
+  `log_queries=0` for importer requests so MySQL credentials do not reach
+  `system.query_log`.
+* `scripts/import_ha_mysql.py` now adds the repository root to `sys.path`, so
+  the daily statistics rollup works when launched as a script.
+
+### Fixed
+
+* `clickhouse-connect` without the optional `lz4` package now falls back to
+  gzip instead of failing on the official HA image.
+* Dedicated executor accepts `**kwargs` (`keep_days` on startup retention).
+* Overlay include/exclude defaults (`entity_globs`, `entities`) no longer raise
+  `KeyError`.
+* Shim mode sets the config directory on `sys.path`, extends the stock recorder
+  config schema for `clickhouse:`, forwards the raw config, and initializes
+  `DATA_STORAGE`.
+* HA 2026.12 no longer emits blocking-call errors from
+  `get_from_cache_threadsafe`.
+* `recorder/info` now resolves `RecorderData.db_connected` once ClickHouse is
+  connected, so the frontend launch screen disappears; compatibility
+  attributes (`migration_*`, `is_running`, `max_backlog`) were added.
+* Statistics `change`/`sum` now carry `previous_last` even when imported
+  statistics rows have `first/min = NULL`; this restores historical
+  statistics-graph `change` bars after a MySQL migration.
+* Statistics `day`/`week`/`month`/`year` periods are now reduced from the
+  hourly table instead of the pre-computed `statistics_daily` rollup, matching
+  Home Assistant. The current (incomplete) day is included, so `period: day`
+  charts no longer stop at yesterday.
+
+### Changed
+
+* GitHub owner/login references are `ivmaks`; repository URLs and codeowners
+  were updated, and the initial commit was rewritten.
+
+### Tests
+
+* 64 unit tests; manual end-to-end overlay/shim tests on HA 2026.11.2 and
+  HA 2026.12.0 with ClickHouse 25.8.
+
 ## [0.1.0] - 2026-12-02
 
 ### Added
@@ -24,7 +71,7 @@ All notable changes to this project are documented here. The format follows
 * Logbook adapter replacing `EventProcessor.get_events`.
 * Documentation (RU/EN): install, benchmarks vs MySQL, statistics parity,
   upstream strategy.
-* Tests: 62 unit tests and a Podman integration test against ClickHouse 25.8/26.4.
+* Tests: 62 unit tests (v0.1.0) and a Podman integration test against ClickHouse 25.8/26.4.
 
 ### Known limitations
 

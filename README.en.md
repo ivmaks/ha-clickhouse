@@ -14,6 +14,7 @@ not supported by Home Assistant. Read the limitations before using it.
 * Why ClickHouse (benchmarks vs MySQL, real dump): [`docs/en/clickhouse-vs-mysql.md`](docs/en/clickhouse-vs-mysql.md)
 * Statistics parity (step function): [`docs/en/statistics-parity.md`](docs/en/statistics-parity.md)
 * Publishing and upstream chances: [`docs/en/upstream-strategy.md`](docs/en/upstream-strategy.md)
+* Public release checklist: [`TODO.md`](TODO.md)
 * Русская документация: [`README.md`](README.md), [`docs/ru/`](docs/ru/)
 
 ## What it does

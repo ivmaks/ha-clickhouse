@@ -10,13 +10,13 @@
 * обоснование и сравнение с MySQL — [`docs/ru/clickhouse-vs-mysql.md`](docs/ru/clickhouse-vs-mysql.md);
 * parity статистики — [`docs/ru/statistics-parity.md`](docs/ru/statistics-parity.md);
 * публикация и шансы upstream — [`docs/ru/upstream-strategy.md`](docs/ru/upstream-strategy.md).
+* план до публичного релиза — [`TODO.md`](TODO.md).
 
 Проверено на:
 
-* Home Assistant **2026.11.3** (сигнатуры `Recorder`, `recorder.history`, `recorder.statistics`,
-  `recorder.purge`, `recorder.services`, `recorder.websocket_api`);
-* ClickHouse **25.8.33** (LTS);
-* `clickhouse-connect==1.14.0` (Python 3.10–3.15).
+* Home Assistant **2026.12.0** и **2026.11.2** (overlay и shim);
+* ClickHouse **25.8.33 / 26.4 / 26.5.7**;
+* Python **3.13 / 3.14**, `clickhouse-connect==1.14.0`.
 
 ## 1. Что заменено
 
@@ -357,7 +357,7 @@ WHERE query_id = '<id>' AND type = 'QueryFinish';
 ## 9. Тесты
 
 ```bash
-# 62 unit-теста, без Home Assistant и без ClickHouse
+# 64 unit-теста, без Home Assistant и без ClickHouse
 python3 -m unittest discover -s tests -t .
 
 # интеграционный тест: поднимает ClickHouse 25.8 + python:3.13-slim,
@@ -365,7 +365,7 @@ python3 -m unittest discover -s tests -t .
 ./scripts/run_integration_test.sh
 ```
 
-Ожидаемый результат: `Ran 62 tests ... OK` и `INTEGRATION OK`.
+Ожидаемый результат: `Ran 64 tests ... OK` и `INTEGRATION OK`.
 
 ## 10. Проверка на реальном дампе (HA 2026.11.2, MySQL 8.4.6)
 
