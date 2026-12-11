@@ -1,10 +1,35 @@
 # Changelog
 
 All notable changes to this project are documented here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
-[Semantic Versioning](https://semver.org/).
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
+HA-style CalVer with a backend counter — `<HA_YEAR>.<HA_MONTH>.<HA_PATCH>.<RELEASE>`,
+for example `2026.12.0.1` targets the HA 2026.12 series. See
+[`docs/en/compatibility.md`](docs/en/compatibility.md) and
+[`docs/ru/compatibility.md`](docs/ru/compatibility.md).
 
 ## [Unreleased]
+
+## [2026.12.0.1] - 2026-12-11
+
+First release under the HA-aligned CalVer scheme: the first three components
+name the HA series, the fourth is the backend release.
+
+### Added
+
+* `history.get_significant_states_serialized` for the streaming History
+  websocket introduced in HA 2026.12.
+* `recorder/database_usage` adapter (`database_usage_api.py`) and websocket
+  registration: reports ClickHouse table sizes and per-entity/statistic row
+  counts with HA's payload shape.
+* `scripts/check_ha_compat.py` API probe for official HA images,
+  `scripts/check_version.py` consistency check and `scripts/release.py`.
+* Compatibility matrix and version scheme: `docs/{en,ru}/compatibility.md`.
+
+### Fixed
+
+* `Recorder` attributes required by HA 2026.12: `async_db_connected`,
+  `migration_in_progress`, `migration_is_live`.
+* Attribute JSON test no longer depends on `ensure_ascii` (HA vs stdlib).
 
 ## [0.2.0] - 2026-12-07
 

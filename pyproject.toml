@@ -1,6 +1,6 @@
 [project]
 name = "ha-clickhouse-recorder"
-version = "0.2.0"
+version = "2026.12.0.1"
 description = "ClickHouse recorder backend for Home Assistant"
 requires-python = ">=3.12"
 license = { text = "MIT" }

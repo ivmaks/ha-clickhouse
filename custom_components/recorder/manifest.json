@@ -1,7 +1,7 @@
 {
   "domain": "recorder",
   "name": "Recorder (ClickHouse)",
-  "version": "0.2.0",
+  "version": "2026.12.0.1",
   "documentation": "https://github.com/ivmaks/ha-clickhouse",
   "issue_tracker": "https://github.com/ivmaks/ha-clickhouse/issues",
   "codeowners": ["@ivmaks"],

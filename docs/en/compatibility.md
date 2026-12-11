@@ -1,0 +1,70 @@
+# Home Assistant compatibility
+
+The backend overrides the core `recorder` integration and patches private
+`recorder`, `history`, `statistics` and `logbook` APIs, so it is pinned to the
+HA releases it was tested against.
+
+## Supported releases
+
+| HA series | Status | Verified |
+|---|---|---|
+| 2026.11.x | supported | import, patches and unit tests on 2026.11.2 |
+| 2026.12.x | supported | full startup, schema and state ingest on 2026.12.2 (official image, Python 3.14.10) |
+| < 2026.11 | not supported | untested, private APIs differ |
+
+Official HA images are the reference environment. HA 2026.12.x requires
+Python 3.14.2 or newer, so `pip install homeassistant==2026.12.2` in an older
+interpreter fails by design.
+
+## Version and tag scheme
+
+Tags use HA-style CalVer with an extra release counter and no `v` prefix:
+
+```text
+<HA_YEAR>.<HA_MONTH>.<HA_PATCH>.<BACKEND_RELEASE>
+```
+
+| Component | Meaning |
+|---|---|
+| `2026.12` | HA release series the backend targets |
+| `0` | HA patch level the series is verified from (`0` = the whole series) |
+| `1` | backend release inside that HA series, incremented on backend fixes |
+
+Examples:
+
+| Tag | HA series | Meaning |
+|---|---|---|
+| `2026.12.0.1` | 2026.12.x | first backend release for HA 2026.12 |
+| `2026.12.0.2` | 2026.12.x | backend fix, same HA series |
+| `2027.1.0.1` | 2027.1.x | counter resets with the new HA series |
+
+Rules:
+
+* the tag, `version` in both `custom_components/*/manifest.json` and
+  `pyproject.toml` are identical; `scripts/check_version.py` enforces this in
+  CI;
+* every release has a `## [<version>]` section in `CHANGELOG.md`;
+* `scripts/release.py <version>` bumps the files, commits and creates the tag;
+* pushing the tag is a separate manual step.
+
+`2026.12.0.1` is parsed as CalVer by `awesomeversion` 25.8.0, so HACS compares
+versions correctly. The fourth component keeps backend numbering distinct from
+HA's own `2026.12.2` patches.
+
+## What each release verifies
+
+| Check | How |
+|---|---|
+| Import and patch of recorder/history/statistics/logbook | `scripts/check_ha_compat.py` inside the official image |
+| Unit tests on the HA interpreter | `python -m unittest discover -s tests -t .` |
+| Full HA startup, schema creation, state ingest | container with `custom_components/` mounted |
+| ClickHouse DDL, MVs, history, statistics | `./scripts/run_integration_test.sh` |
+
+Run the API probe against any supported image:
+
+```bash
+podman run --rm --network host -e PYTHONPATH=/src \
+  -v "$PWD":/src:ro --entrypoint bash \
+  ghcr.io/home-assistant/home-assistant:2026.12.2 \
+  -c 'python /src/scripts/check_ha_compat.py'
+```

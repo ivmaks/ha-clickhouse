@@ -8,11 +8,16 @@ worker with a columnar analytics design: `MergeTree`, `LowCardinality`, ZSTD,
 Status: **experimental**. It overrides the core `recorder` integration and is
 not supported by Home Assistant. Read the limitations before using it.
 
+Supported Home Assistant: **2026.11.x and 2026.12.x**. The current release is
+`2026.12.0.1`: the first three components name the HA series, the fourth is the
+backend release. See [`docs/en/compatibility.md`](docs/en/compatibility.md).
+
 ## Documents
 
 * Install in a live HA: [`docs/en/install-live.md`](docs/en/install-live.md)
 * Why ClickHouse (benchmarks vs MySQL, real dump): [`docs/en/clickhouse-vs-mysql.md`](docs/en/clickhouse-vs-mysql.md)
 * Statistics parity (step function): [`docs/en/statistics-parity.md`](docs/en/statistics-parity.md)
+* HA compatibility and tag scheme: [`docs/en/compatibility.md`](docs/en/compatibility.md)
 * Publishing and upstream chances: [`docs/en/upstream-strategy.md`](docs/en/upstream-strategy.md)
 * Public release checklist: [`TODO.md`](TODO.md)
 * Русская документация: [`README.md`](README.md), [`docs/ru/`](docs/ru/)
@@ -64,6 +69,22 @@ See [`docs/en/install-live.md`](docs/en/install-live.md)
 python3 -m unittest discover -s tests -t .
 ./scripts/run_integration_test.sh   # ClickHouse 25.8 in Podman
 ```
+
+## Releases
+
+Versions are `<HA_YEAR>.<HA_MONTH>.<HA_PATCH>.<RELEASE>`, for example
+`2026.12.0.1` (see [`docs/en/compatibility.md`](docs/en/compatibility.md)):
+
+```bash
+python3 scripts/release.py 2026.12.0.1 --dry-run   # preview
+python3 scripts/release.py 2026.12.0.1             # bump, commit, tag
+git push origin main && git push origin 2026.12.0.1
+```
+
+The script requires a clean `main`, updates both `manifest.json` files and
+`pyproject.toml`, adds the `CHANGELOG.md` section, then runs
+`scripts/check_version.py` and the unit tests. Pushing is manual; the
+`release-tag` CI job re-checks tag, version and changelog.
 
 ## License
 

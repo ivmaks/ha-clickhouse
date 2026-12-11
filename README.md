@@ -9,14 +9,18 @@
 * установка в живой HA — [`docs/ru/install-live.md`](docs/ru/install-live.md);
 * обоснование и сравнение с MySQL — [`docs/ru/clickhouse-vs-mysql.md`](docs/ru/clickhouse-vs-mysql.md);
 * parity статистики — [`docs/ru/statistics-parity.md`](docs/ru/statistics-parity.md);
+* совместимость с версиями HA и схема тегов — [`docs/ru/compatibility.md`](docs/ru/compatibility.md);
 * публикация и шансы upstream — [`docs/ru/upstream-strategy.md`](docs/ru/upstream-strategy.md).
 * план до публичного релиза — [`TODO.md`](TODO.md).
 
 Проверено на:
 
-* Home Assistant **2026.12.0** и **2026.11.2** (overlay и shim);
+* Home Assistant **2026.12.2** (полный старт в официальном образе), **2026.12.0** и **2026.11.2** (overlay и shim);
 * ClickHouse **25.8.33 / 26.4 / 26.5.7**;
 * Python **3.13 / 3.14**, `clickhouse-connect==1.14.0`.
+
+Текущий релиз: `2026.12.0.1` — первые три части означают серию HA, четвёртая — номер
+релиза бэкенда (см. [`docs/ru/compatibility.md`](docs/ru/compatibility.md)).
 
 ## 1. Что заменено
 
@@ -107,7 +111,7 @@ MV агрегируют **на каждый INSERT**: `minState/maxState/avgStat
 | Файл                                          | Ключ               | Значение                                  | Зачем |
 | --------------------------------------------- | ------------------ | ----------------------------------------- | ----- |
 | `custom_components/recorder/manifest.json`    | `domain`           | `recorder`                                | переопределение встроенной интеграции |
-|                                               | `version`          | `0.2.0`                                   | обязательно для custom-интеграций |
+|                                               | `version`          | `2026.12.0.1`                             | обязательно для custom-интеграций, см. [`docs/ru/compatibility.md`](docs/ru/compatibility.md) |
 |                                               | `requirements`     | `["clickhouse-connect==1.14.0"]`          | драйвер ставится до импорта overlay |
 |                                               | `dependencies`     | `["http", "websocket_api"]`               | те же, что у встроенного recorder |
 |                                               | `after_dependencies` | `["backup", "hassio"]`                  | не блокировать старт |
@@ -510,3 +514,19 @@ Parity-срез на дампе (1 час, все id): 5m `min/state` — **0 р
   после мажорного апгрейда — прогнать тесты и проверить лог на `recorder_clickhouse`.
 * shim: `pip` перезаписывает `homeassistant/components/recorder/__init__.py`, поэтому после
   каждого апгрейда: `python scripts/install.py --apply` и рестарт.
+
+## 13. Релизы
+
+Схема версий: `<HA_YEAR>.<HA_MONTH>.<HA_PATCH>.<RELEASE>` (см.
+[`docs/ru/compatibility.md`](docs/ru/compatibility.md)).
+
+```bash
+python3 scripts/release.py 2026.12.0.1 --dry-run   # что изменится
+python3 scripts/release.py 2026.12.0.1             # версии + коммит + тег
+git push origin main && git push origin 2026.12.0.1
+```
+
+`scripts/release.py` требует чистого дерева на `main`, поднимает `version` в обоих
+`manifest.json` и `pyproject.toml`, добавляет секцию в `CHANGELOG.md`, запускает
+`check_version.py` и unit-тесты. Push тега — вручную; CI-джоба `release-tag`
+сверяет тег с версией и CHANGELOG.

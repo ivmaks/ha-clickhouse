@@ -19,8 +19,22 @@ jobs:
         run: pip install -r requirements_dev.txt
       - name: Lint
         run: ruff check --select F,E9 .
+      - name: Version consistency
+        run: python scripts/check_version.py
       - name: Unit tests
         run: python -m unittest discover -s tests -t .
+
+  release-tag:
+    # A release tag must match manifest/pyproject versions and the changelog.
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Check tag against version
+        run: python scripts/check_version.py --tag "$GITHUB_REF_NAME"
 
   integration:
     # Podman on hosted runners is best-effort; the integration test is the
