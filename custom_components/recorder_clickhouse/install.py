@@ -45,6 +45,7 @@ _HISTORY_FUNCTIONS = (
     "get_significant_states",
     "get_significant_states_with_session",
     "get_significant_states_serialized",
+    "get_significant_states_serialized",
     "get_full_significant_states_with_session",
     "state_changes_during_period",
     "get_last_state_changes",
@@ -128,6 +129,16 @@ def install() -> bool:
     _patch(core, "Recorder", ClickHouseRecorder)
     _allow_clickhouse_config(recorder_module)
     _capture_recorder_config(recorder_module)
+
+    # Database usage (HA 2026.12+): report ClickHouse sizes instead of SQL.
+    try:
+        from homeassistant.components.recorder import database_usage
+
+        from .database_usage_api import get_database_usage
+
+        database_usage.get_database_usage = get_database_usage
+    except Exception:  # noqa: BLE001 - module only exists in newer HA
+        _LOGGER.debug("database_usage adapter not installed", exc_info=True)
 
     # Logbook: replace the SQLAlchemy row builder with a ClickHouse adapter.
     try:

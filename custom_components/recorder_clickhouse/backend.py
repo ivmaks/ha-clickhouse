@@ -80,6 +80,12 @@ def _register_recorder_services(hass: Any) -> None:
 
         async_setup_services(hass)
         recorder_ws.async_setup(hass)
+        try:
+            from homeassistant.components.recorder import database_usage
+
+            database_usage.async_setup(hass)
+        except ImportError:
+            pass
         entity_registry.async_setup(hass)
         entity_options.async_setup(hass)
     except Exception:  # noqa: BLE001

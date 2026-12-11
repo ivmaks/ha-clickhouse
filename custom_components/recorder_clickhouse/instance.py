@@ -91,6 +91,9 @@ class ClickHouseRecorder:
         self._db_retry_wait = int(legacy.get("db_retry_wait") or 3)
         self._async_insert_checked = False
         self.async_db_ready: asyncio.Future[bool] = hass.loop.create_future()
+        self.async_db_connected: asyncio.Future[bool] = hass.loop.create_future()
+        self.migration_in_progress = False
+        self.migration_is_live = False
         # HA 2026.12 ``recorder/info`` waits for this future. The overlay must
         # resolve it as soon as the ClickHouse connection is ready, otherwise
         # the frontend launch screen never disappears.
@@ -194,6 +197,8 @@ class ClickHouseRecorder:
                     self._set_db_connected(False)
                     if not self.async_db_ready.done():
                         self.async_db_ready.set_result(False)
+                    if not self.async_db_connected.done():
+                        self.async_db_connected.set_result(False)
                     return
                 await asyncio.sleep(self._db_retry_wait)
 
@@ -206,6 +211,8 @@ class ClickHouseRecorder:
         self._set_db_connected(True)
         if not self.async_db_ready.done():
             self.async_db_ready.set_result(True)
+        if not self.async_db_connected.done():
+            self.async_db_connected.set_result(True)
         self._start_ingestor()
         await self._async_downsample()
         await self._async_statistics()

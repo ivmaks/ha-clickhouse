@@ -39,9 +39,16 @@ class TestAttributes(unittest.TestCase):
         self.assertEqual(attributes_to_json({}), "{}")
 
     def test_roundtrip(self) -> None:
+        # HA's json_dumps keeps UTF-8; stdlib json (standalone tests) escapes it.
+        import json
+
         self.assertEqual(
-            attributes_to_json({"unit_of_measurement": "°C", "state_class": "measurement"}),
-            '{"unit_of_measurement":"\\u00b0C","state_class":"measurement"}',
+            json.loads(
+                attributes_to_json(
+                    {"unit_of_measurement": "°C", "state_class": "measurement"}
+                )
+            ),
+            {"unit_of_measurement": "°C", "state_class": "measurement"},
         )
 
 
