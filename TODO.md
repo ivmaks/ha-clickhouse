@@ -91,6 +91,30 @@ Roadmap to a public release. Items are ordered by priority; P0 blocks release.
       last flush and ClickHouse latency.
 - [ ] Add retention and disk-usage guidance based on real data.
 
+### Migration coverage (forward and reverse)
+
+| Source | Forward to ClickHouse | Reverse from ClickHouse |
+|---|---|---|
+| MySQL | script (`scripts/import_ha_mysql.py`) | not implemented |
+| SQLite | manual TSV/CSV path (documented) | not implemented |
+| PostgreSQL | not implemented | not implemented |
+
+- [ ] Add a PostgreSQL → ClickHouse importer. HA's recorder supports
+      PostgreSQL, so the staging/import logic from `import_ha_mysql.py` can be
+      reused through the `postgresql()` table function or a dedicated dumper.
+- [ ] Turn the documented SQLite → ClickHouse path into a script and cover it
+      with a test.
+- [ ] Add a ClickHouse → SQLite reverse export that recreates HA's stock
+      recorder schema, so the stock recorder can start on the target.
+- [ ] Add a ClickHouse → MySQL reverse export with the same schema guarantees.
+- [ ] Add a ClickHouse → PostgreSQL reverse export once the forward importer
+      exists.
+- [ ] Add round-trip integration tests (source → ClickHouse → source): row
+      counts, min/max timestamps, statistics boundaries and a sample of
+      states/events.
+- [ ] Keep the forward/reverse matrix above and in the docs in sync: every
+      source with a forward path must also have a reverse path.
+
 ## P2 — community and polish
 
 - [ ] Add issue and pull-request templates.
@@ -111,3 +135,4 @@ A release is public-ready when:
 - [ ] All required ClickHouse/MySQL grants are documented and least-privilege.
 - [ ] Public history and repository metadata use `ivmaks` only.
 - [ ] `CHANGELOG.md` has an `Unreleased` or release section matching the tag.
+- [ ] Reverse migration exists for every source with a supported forward migration.
