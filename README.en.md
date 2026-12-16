@@ -12,6 +12,10 @@ Supported Home Assistant: **2026.11.x and 2026.12.x**. The current release is
 `2026.12.0.1`: the first three components name the HA series, the fourth is the
 backend release. See [`docs/en/compatibility.md`](docs/en/compatibility.md).
 
+Compatible with ClickHouse **25.8.33, 26.4, 26.5.7, 26.8.66.20 LTS, 26.10.3.7
+and 26.11.21.36** and Python **3.13, 3.14 and 3.15**
+(`clickhouse-connect==1.14.0`).
+
 ## Documents
 
 * Install in a live HA: [`docs/en/install-live.md`](docs/en/install-live.md)

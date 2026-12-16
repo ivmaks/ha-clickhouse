@@ -65,7 +65,9 @@ from custom_components.recorder_clickhouse.rows import (  # noqa: E402
 )
 from custom_components.recorder_clickhouse.state_conv import to_state_num  # noqa: E402
 
-T0 = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
+# Must stay inside statistics_meta's 2-day backfill window, otherwise the
+# metadata table stays empty and the statistics buckets are not generated.
+T0 = datetime.now(UTC).replace(minute=0, second=0, microsecond=0) - timedelta(hours=26)
 ENERGY_ATTRS = (
     '{"state_class": "total_increasing", "unit_of_measurement": "kWh",'
     ' "friendly_name": "Energy"}'

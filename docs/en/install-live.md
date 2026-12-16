@@ -1,10 +1,10 @@
 # Installing in a live Home Assistant
 
-Tested with HA **2026.12.0 / 2026.11.2** and ClickHouse **25.8 LTS / 26.4 / 26.5**
-(deployed on 26.5.7.64). Both installation variants (overlay and shim) were
-verified on HA 2026.11.2 + ClickHouse 25.8.33.6; HA 2026.12.0 was verified
-separately. The backend needs `clickhouse-connect==1.14.0` (installed from
-`manifest.json`).
+Tested with HA **2026.12.2 / 2026.12.0 / 2026.11.2** and ClickHouse **25.8 LTS
+/ 26.4 / 26.5 / 26.8 LTS / 26.11** (deployed on 26.5.7.64). Both installation
+variants (overlay and shim) were verified on HA 2026.11.2 + ClickHouse
+25.8.33.6; HA 2026.12.x was verified separately. The backend needs
+`clickhouse-connect==1.14.0` (installed from `manifest.json`).
 
 > This is an unofficial recorder backend. Take an HA snapshot and a backup of
 > the current recorder database first. Rollback is described in §8.
@@ -13,8 +13,8 @@ separately. The backend needs `clickhouse-connect==1.14.0` (installed from
 
 | Component | Requirement |
 |---|---|
-| Home Assistant | 2026.12.x / 2026.11.x (tested 2026.12.0 and 2026.11.2), Python 3.13 / 3.14 |
-| ClickHouse | 25.8 LTS (tests), 26.4 / 26.5 (DDL-compatible; deployed on 26.5.7.64) |
+| Home Assistant | 2026.12.x / 2026.11.x (tested 2026.12.2 and 2026.11.2), Python 3.14.x (HA 2026.12 requires 3.14.2+) |
+| ClickHouse | 25.8 LTS (tests), 26.4 / 26.5 / 26.8 LTS / 26.11 (integration test; deployed on 26.5.7.64) |
 | Resources | 2 vCPU / 4 GB RAM for a home install; disk size for the history volume and 5-year TTL |
 | Network | HA → CH over HTTP 8123 (or HTTPS); CH must not be public |
 | CH user | dedicated (`ha`), password, permissions only on the `ha` database |

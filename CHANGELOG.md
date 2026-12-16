@@ -9,6 +9,18 @@ for example `2026.12.0.1` targets the HA 2026.12 series. See
 
 ## [Unreleased]
 
+### Fixed
+
+* The ClickHouse integration test uses a rolling `T0` instead of a fixed date,
+  so its fixtures stay inside the 2-day `backfill_statistics_meta()` window and
+  the test no longer fails when run later.
+
+### Changed
+
+* CI runs unit tests on Python 3.13, 3.14 and 3.15.
+* Compatibility docs and requirements cover verified ClickHouse 26.8 LTS /
+  26.11 and Python 3.14 / 3.15.
+
 ## [2026.12.0.1] - 2026-12-11
 
 First release under the HA-aligned CalVer scheme: the first three components

@@ -8,13 +8,24 @@ HA releases it was tested against.
 
 | HA series | Status | Verified |
 |---|---|---|
-| 2026.11.x | supported | import, patches and unit tests on 2026.11.2 |
+| 2026.11.x | supported | import, patches and unit tests on 2026.11.2; private APIs unchanged in 2026.11.3 |
 | 2026.12.x | supported | full startup, schema and state ingest on 2026.12.2 (official image, Python 3.14.10) |
 | < 2026.11 | not supported | untested, private APIs differ |
 
 Official HA images are the reference environment. HA 2026.12.x requires
 Python 3.14.2 or newer, so `pip install homeassistant==2026.12.2` in an older
 interpreter fails by design.
+
+## ClickHouse, Python and driver
+
+| Component | Verified | How |
+|---|---|---|
+| ClickHouse **25.8.33.6**, **26.4**, **26.5.7.64**, **26.8.66.20 LTS**, **26.10.3.7**, **26.11.21.36** | compatible | integration test: DDL, MVs, history, statistics, imports, adjustments, rename, TTL, partition drops |
+| Python **3.13**, **3.14.10** (HA 2026.12.2 image), **3.14.11**, **3.15.3** | unit tests OK | local runs and CI matrix; HA 2026.12.x requires Python 3.14.2+ |
+| `clickhouse-connect` **1.14.0** | pinned in manifests | latest stable; `1.15.0rc1` is a pre-release and is not used |
+
+The integration test uses a rolling `T0` so fixtures stay inside the 2-day
+window of `backfill_statistics_meta()` and the test does not rot over time.
 
 ## Version and tag scheme
 
@@ -56,7 +67,7 @@ HA's own `2026.12.2` patches.
 | Check | How |
 |---|---|
 | Import and patch of recorder/history/statistics/logbook | `scripts/check_ha_compat.py` inside the official image |
-| Unit tests on the HA interpreter | `python -m unittest discover -s tests -t .` |
+| Unit tests on the HA interpreter and Python 3.13/3.14/3.15 | `python -m unittest discover -s tests -t .`, CI matrix |
 | Full HA startup, schema creation, state ingest | container with `custom_components/` mounted |
 | ClickHouse DDL, MVs, history, statistics | `./scripts/run_integration_test.sh` |
 
