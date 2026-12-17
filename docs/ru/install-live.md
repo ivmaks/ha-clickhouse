@@ -223,12 +223,55 @@ FROM system.parts WHERE database='ha' AND active GROUP BY table;
    HA (точный parity). `--no-ttl` сохраняет всю историю на время импорта.
 5. Включите overlay (§3), запустите HA, проверьте UI.
 
-**Скрипт не идемпотентен.** Повторный запуск без очистки/чекпоинтов вставит
-states/events/statistics повторно. Если импорт упал на финальном daily-rollup,
-не перезапускайте весь скрипт: сначала исправьте причину, затем досчитайте
-daily отдельно. Для production-миграции делайте снапшот CH и MySQL до старта.
+**Импорт возобновляемый и безопасный при повторе.** Скрипт хранит чекпоинты
+фаз в `ha.import_checkpoint`; см. §7.1 про `--dry-run`, `--resume`,
+`--rollup-only` и cutoff'ы перекрытия. Для production-миграции всё равно
+делайте снапшот CH и MySQL до старта.
 
-### 7.1 Безопасность миграции
+### 7.1 Возобновление, чекпоинты и перекрытие
+
+* Перед записью запустите ту же команду с `--dry-run`: скрипт печатает JSON с
+  counts и границами времени источника, состоянием целевых таблиц, статусом
+  чекпоинтов и блокирующими ошибками, ничего не записывая.
+* `--resume` продолжает прерванный импорт по таблице `import_checkpoint`
+  (последний `metadata_id`/`event_id` каждой фазы плюс fingerprint опций).
+  Повторите ту же команду с `--resume`; изменение cutoff'ов или размеров
+  чанков отклоняется. Скрипт включает
+  `non_replicated_deduplication_window=10000` на целевых таблицах и выдаёт
+  каждому чанку детерминированный `insert_deduplication_token`, поэтому повтор
+  чанка, вставленного прямо перед падением, — no-op. `--resume` после
+  завершённого импорта ничего не делает.
+* Непустая целевая БД отклоняется (код выхода 2, до любых записей), пока не
+  передан `--resume` или явные cutoff'ы перекрытия `--states-before`,
+  `--events-before`, `--statistics-before` (ISO-8601 или epoch-секунды, UTC).
+  Строки с временем `>= cutoff` не импортируются:
+  - states: `last_updated_ts < --states-before`;
+  - events: `time_fired_ts < --events-before`;
+  - statistics: часовые и 5-минутные строки с `start_ts < --statistics-before`;
+  - daily rollup строит только дни, отсутствующие в `statistics_daily`.
+  При импорте в ClickHouse, где уже есть живые данные HA, берите самый ранний
+  timestamp в CH как cutoff:
+  ```sql
+  SELECT min(last_updated_ts) FROM ha.states;
+  SELECT min(time_fired_ts) FROM ha.events;
+  SELECT min(hour) FROM ha.statistics;
+  SELECT min(bucket) FROM ha.statistics_5m;
+  ```
+  Строки MySQL строго раньше этих timestamp импортируются, существующие строки
+  CH не меняются, строки на/после cutoff не импортируются. На время импорта
+  остановите HA (`statistics_meta` — `ReplacingMergeTree`, обновляется из MySQL).
+* `--rollup-only` пересчитывает отсутствующие дни `statistics_daily` из уже
+  импортированной таблицы `statistics`, не трогая states/events и не подключаясь
+  к MySQL: используйте после сбоя финального daily-rollup или после очистки
+  битых дневных строк. Печатает прогресс по дням и JSON-сводку, идемпотентен
+  (`days_missing: 0` при следующем запуске).
+* Прогресс печатается по чанкам states/events, по таблицам статистики и по
+  дням; финальная JSON-сводка содержит `rows_before`/`rows_after`/`rows_added`
+  по фазам, время и итоговые counts таблиц. После проверенной миграции можно
+  удалить `ha.import_checkpoint` (staging-таблицы удаляются автоматически, если
+  не передан `--keep-stage`).
+
+### 7.2 Безопасность миграции
 
 - Используйте отдельного MySQL-пользователя только с `SELECT` на
   `homeassistant`; не используйте `root`.
@@ -240,7 +283,16 @@ daily отдельно. Для production-миграции делайте сна
   этот доступ посторонним и выполняйте импорт в обслуживаемое окно.
 - После импорта удалите `GRANT READ ON MYSQL` и
   `GRANT CREATE TEMPORARY TABLE ON *.*`, смените пароль временного
-  MySQL-пользователя.
+  MySQL-пользователя. Проверьте очистку на стороне ClickHouse:
+  ```sql
+  SHOW GRANTS FOR ha;
+  ```
+  В выводе не должно остаться `READ ON MYSQL` и
+  `CREATE TEMPORARY TABLE ON *.*`; если остались — отзовите:
+  ```sql
+  REVOKE READ ON MYSQL FROM ha;
+  REVOKE CREATE TEMPORARY TABLE ON *.* FROM ha;
+  ```
 - Не храните пароли в `configuration.yaml`; используйте `!secret` и
   `secrets.yaml` с ограниченными правами.
 

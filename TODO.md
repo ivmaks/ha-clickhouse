@@ -29,17 +29,17 @@ Roadmap to a public release. Items are ordered by priority; P0 blocks release.
 
 ### Migration safety
 
-- [ ] Make `scripts/import_ha_mysql.py` idempotent or resumable
+- [x] Make `scripts/import_ha_mysql.py` idempotent or resumable
       (checkpoints / `--resume` / safe re-run).
-- [ ] Add `--rollup-only` so a failure after statistics import does not require
+- [x] Add `--rollup-only` so a failure after statistics import does not require
       rerunning states/events.
-- [ ] Add `--dry-run` (counts, date bounds, target table checks).
-- [ ] Add a migration test from MySQL to ClickHouse.
-- [ ] Document overlap handling between MySQL and already-written CH data
+- [x] Add `--dry-run` (counts, date bounds, target table checks).
+- [x] Add a migration test from MySQL to ClickHouse.
+- [x] Document overlap handling between MySQL and already-written CH data
       (timestamp/id cutoff, state/event/stats boundaries).
-- [ ] Add progress reporting and an explicit final summary for statistics and
+- [x] Add progress reporting and an explicit final summary for statistics and
       daily rollups.
-- [ ] Verify temporary grants are removed after migration:
+- [x] Verify temporary grants are removed after migration:
       `READ ON MYSQL`, `CREATE TEMPORARY TABLE ON *.*`.
 
 ### Security
@@ -48,7 +48,7 @@ Roadmap to a public release. Items are ordered by priority; P0 blocks release.
 - [x] Set `log_queries=0` for importer requests so MySQL credentials do not
       reach `system.query_log`.
 - [x] Document the remaining `system.processes` / `SHOW PROCESSLIST` exposure.
-- [ ] Add a migration checklist for a dedicated read-only MySQL user, password
+- [x] Add a migration checklist for a dedicated read-only MySQL user, password
       rotation and grant cleanup.
 - [ ] Document `SHOW COLUMNS ON ha.*`, `SELECT ON system.*`, `ALL ON ha.*`.
 - [ ] Review whether `system.query_log` access should be restricted for the

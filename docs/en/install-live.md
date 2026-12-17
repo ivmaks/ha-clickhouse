@@ -219,12 +219,55 @@ retention.
    `--no-ttl` keeps the full history during the import.
 5. Enable the overlay (§3), start HA, check the UI.
 
-**The importer is not idempotent.** Re-running it without cleanup/checkpoints
-inserts states/events/statistics again. If it fails on the final daily rollup,
-do not rerun the whole script; fix the cause and finish daily rollups separately.
-Take CH and MySQL snapshots before a production migration.
+**Resumable and safe to re-run.** The importer keeps per-phase checkpoints in
+`ha.import_checkpoint`; see §7.1 for `--dry-run`, `--resume`, `--rollup-only`
+and overlap cutoffs. Take CH and MySQL snapshots before a production migration
+anyway.
 
-### 7.1 Migration security
+### 7.1 Resume, checkpoints and overlap
+
+* Before writing, run the same command with `--dry-run`: it prints source counts
+  and time bounds, target table state, checkpoint status and blocking errors as
+  JSON, and writes nothing.
+* `--resume` continues an interrupted import from the `import_checkpoint` table
+  (last imported `metadata_id`/`event_id` per phase plus an options
+  fingerprint). Rerun the exact same command with `--resume`; changing cutoffs
+  or chunk sizes is rejected. The importer sets
+  `non_replicated_deduplication_window=10000` on target tables and gives every
+  chunk a deterministic `insert_deduplication_token`, so replaying a chunk that
+  was inserted just before a crash is a no-op. `--resume` after a completed
+  import does nothing.
+* A non-empty target database is refused (exit code 2, preflight only) unless
+  you pass `--resume` or explicit overlap cutoffs `--states-before`,
+  `--events-before`, `--statistics-before` (ISO-8601 or epoch seconds, UTC).
+  Rows at/after a cutoff are not imported:
+  - states: `last_updated_ts < --states-before`;
+  - events: `time_fired_ts < --events-before`;
+  - statistics: hourly and 5-minute rows with `start_ts < --statistics-before`;
+  - daily rollups only build days missing from `statistics_daily`.
+  When importing into a ClickHouse instance that already has live HA data, use
+  the earliest timestamp present in CH as the cutoff:
+  ```sql
+  SELECT min(last_updated_ts) FROM ha.states;
+  SELECT min(time_fired_ts) FROM ha.events;
+  SELECT min(hour) FROM ha.statistics;
+  SELECT min(bucket) FROM ha.statistics_5m;
+  ```
+  MySQL rows strictly before those timestamps are imported, existing CH rows
+  stay untouched, and rows at/after the cutoff are not imported. Stop HA during
+  the import (`statistics_meta` is a `ReplacingMergeTree` updated from MySQL).
+* `--rollup-only` recomputes missing `statistics_daily` days from the imported
+  `statistics` table without touching states/events or connecting to MySQL:
+  use it after a failure in the final daily rollup or after clearing bad daily
+  rows. It prints per-day progress and a JSON summary, and is idempotent
+  (`days_missing: 0` on the next run).
+* Progress is printed per states/event chunk, per statistics table and per
+  day; the final JSON summary includes per-phase `rows_before`/`rows_after`/
+  `rows_added`, elapsed seconds and resulting table counts. Drop
+  `ha.import_checkpoint` after a verified migration (staging tables are removed
+  automatically unless `--keep-stage` is passed).
+
+### 7.2 Migration security
 
 - Use a dedicated MySQL user with `SELECT` only on `homeassistant`; do not use
   `root`.
@@ -237,7 +280,16 @@ Take CH and MySQL snapshots before a production migration.
   window.
 - After the import, remove `GRANT READ ON MYSQL` and
   `GRANT CREATE TEMPORARY TABLE ON *.*`, and rotate the temporary MySQL
-  password.
+  password. Verify the cleanup on the ClickHouse side:
+  ```sql
+  SHOW GRANTS FOR ha;
+  ```
+  The output must no longer contain `READ ON MYSQL` or
+  `CREATE TEMPORARY TABLE ON *.*`; if it does, revoke them:
+  ```sql
+  REVOKE READ ON MYSQL FROM ha;
+  REVOKE CREATE TEMPORARY TABLE ON *.* FROM ha;
+  ```
 - Never store passwords in `configuration.yaml`; use `!secret` and a
   `secrets.yaml` with restricted permissions.
 

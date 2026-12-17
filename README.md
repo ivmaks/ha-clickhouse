@@ -362,7 +362,7 @@ WHERE query_id = '<id>' AND type = 'QueryFinish';
 ## 9. Тесты
 
 ```bash
-# 67 unit-тестов, без Home Assistant и без ClickHouse
+# 77 unit-тестов, без Home Assistant и без ClickHouse
 python3 -m unittest discover -s tests -t .
 
 # интеграционный тест: поднимает ClickHouse 25.8 + python:3.13-slim,
@@ -373,9 +373,13 @@ python3 -m unittest discover -s tests -t .
 # History, history/stream, Logbook, action calls, statistics, recorder/info, database_usage
 ./scripts/run_ha_smoke.sh
 HA_IMAGE=ghcr.io/home-assistant/home-assistant:2026.11.2 ./scripts/run_ha_smoke.sh
+
+# миграционный тест: MySQL 8.4 -> ClickHouse через import_ha_mysql.py
+# (dry-run, resume/дедупликация чанка, rollup-only, cutoff'ы перекрытия)
+./scripts/run_migration_test.sh
 ```
 
-Ожидаемый результат: `Ran 67 tests ... OK`, `INTEGRATION OK` и `read-path smoke OK`.
+Ожидаемый результат: `Ran 77 tests ... OK`, `INTEGRATION OK`, `read-path smoke OK` и `MIGRATION OK`.
 
 ## 10. Проверка на реальном дампе (HA 2026.11.2, MySQL 8.4.6)
 

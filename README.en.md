@@ -74,6 +74,7 @@ python3 -m unittest discover -s tests -t .
 ./scripts/run_integration_test.sh   # ClickHouse 25.8 in Podman
 ./scripts/run_ha_smoke.sh          # live read-path smoke on official HA image
 HA_IMAGE=ghcr.io/home-assistant/home-assistant:2026.11.2 ./scripts/run_ha_smoke.sh
+./scripts/run_migration_test.sh    # MySQL 8.4 -> ClickHouse migration test
 ```
 
 ## Releases

@@ -9,6 +9,34 @@ for example `2026.12.0.1` targets the HA 2026.12 series. See
 
 ## [Unreleased]
 
+### Added
+
+* Safe MySQL migration in `scripts/import_ha_mysql.py`:
+  `--dry-run` (source counts/bounds, target state, checkpoints, blocking
+  errors), `--resume` with the `import_checkpoint` table and deterministic
+  `insert_deduplication_token` chunks (ClickHouse
+  `non_replicated_deduplication_window=10000` makes chunk replay idempotent),
+  `--rollup-only` for missing `statistics_daily` days, overlap cutoffs
+  `--states-before`/`--events-before`/`--statistics-before`, per-chunk /
+  per-table / per-day progress and a final JSON summary. A non-empty target is
+  refused unless `--resume` or cutoffs are passed.
+* End-to-end MySQL 8.4 -> ClickHouse migration test
+  (`scripts/run_migration_test.sh` + `tests/integration_migration.py`) covering
+  dry-run, full import, chunk replay after a simulated crash, rollup-only and
+  overlap cutoffs; CI job `migration`.
+* Unit tests for importer helpers (`tests/test_import_ha_mysql.py`).
+
+### Fixed
+
+* Re-running or resuming the MySQL importer no longer duplicates
+  states/events/statistics, and the daily rollup skips days that already exist
+  in `statistics_daily`.
+
+### Changed
+
+* Migration docs (RU/EN) now describe checkpoints/resume, overlap cutoff
+  boundaries, `--rollup-only` and `SHOW GRANTS`/`REVOKE` cleanup verification.
+
 ## [2026.12.0.2] - 2026-12-17
 
 ### Added
