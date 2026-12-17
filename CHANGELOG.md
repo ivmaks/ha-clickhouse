@@ -83,6 +83,8 @@ for example `2026.12.0.1` targets the HA 2026.12 series. See
   ClickHouse 25.8 end-to-end migration test
   (`scripts/run_migration_postgres_test.sh`, `POSTGRES MIGRATION OK`) plus unit
   tests.
+* Short demo docs (`docs/{ru,en}/demo.md`) with the one-command smoke run,
+  admin websocket status example and migration/round-trip test commands.
 * ClickHouse → MySQL/PostgreSQL reverse exports
   (`scripts/export_clickhouse_sql.py --target mysql|postgresql`) producing
   atomic stock-HA schema-53 SQL dumps with generated DDL files

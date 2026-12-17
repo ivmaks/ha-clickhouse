@@ -15,6 +15,7 @@
 * parity статистики — [`docs/ru/statistics-parity.md`](docs/ru/statistics-parity.md);
 * совместимость с версиями HA, варианты установки и схема тегов — [`docs/ru/compatibility.md`](docs/ru/compatibility.md);
 * известные проблемы и заметки по HA 2026.12 — [`docs/ru/known-issues.md`](docs/ru/known-issues.md);
+* короткое демо — [`docs/ru/demo.md`](docs/ru/demo.md);
 * публикация и шансы upstream — [`docs/ru/upstream-strategy.md`](docs/ru/upstream-strategy.md).
 * план до публичного релиза — [`TODO.md`](TODO.md), [`CONTRIBUTING.md`](CONTRIBUTING.md), [`SECURITY.md`](SECURITY.md).
 

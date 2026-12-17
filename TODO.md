@@ -130,7 +130,7 @@ Roadmap to a public release. Items are ordered by priority; P0 blocks release.
 - [x] Add `CONTRIBUTING.md`.
 - [x] Add release notes template.
 - [x] Add architecture diagram and compatibility table to README.
-- [ ] Add screenshots or a short demo.
+- [x] Add screenshots or a short demo (`docs/{ru,en}/demo.md` with smoke output and admin status example).
 - [x] Add a security policy / private vulnerability reporting note.
 - [x] Decide on a public support policy for HA upgrades.
 
