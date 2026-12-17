@@ -43,9 +43,9 @@ for example `2026.12.0.1` targets the HA 2026.12 series. See
   boundaries, `--rollup-only` and `SHOW GRANTS`/`REVOKE` cleanup verification.
 * CI enforces the full Ruff rule set from `pyproject.toml` and
   `ruff format --check`, runs the hassfest validation workflow and covers
-  HA 2026.12.0 in the smoke matrix. The ClickHouse integration and live HA
-  smoke jobs are required checks after passing on GitHub-hosted runners;
-  the new MySQL migration job stays best-effort until its first hosted run.
+  HA 2026.12.0 in the smoke matrix. The ClickHouse integration, live HA smoke
+  and MySQL migration jobs are required checks after passing on GitHub-hosted
+  runners.
 * Schema versioning and migration behavior are documented in the live install
   guide (RU/EN).
 

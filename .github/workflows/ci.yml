@@ -72,9 +72,8 @@ jobs:
 
   migration:
     # MySQL 8.4 -> ClickHouse migration test (dry-run, resume, cutoffs, rollup).
-    # Best-effort until the first green GitHub-hosted run (custom podman network).
+    # Verified green on GitHub-hosted Podman; required check.
     runs-on: ubuntu-latest
-    continue-on-error: true
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
