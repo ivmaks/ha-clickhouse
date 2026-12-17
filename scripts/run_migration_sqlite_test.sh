@@ -40,12 +40,17 @@ if [ "${ch_ready}" -ne 1 ]; then
 fi
 
 status=0
-podman run --rm --network "${NET}" \
-  -e PYTHONDONTWRITEBYTECODE=1 \
-  -v "${ROOT}":/src:ro \
-  "${PY_IMAGE}" \
-  python /src/tests/integration_migration_sqlite.py \
-    --ch-url http://clickhouse:8123 || status=$?
+for test in integration_migration_sqlite.py integration_roundtrip.py; do
+  echo "=== ${test}"
+  if ! podman run --rm --network "${NET}" \
+      -e PYTHONDONTWRITEBYTECODE=1 \
+      -v "${ROOT}":/src:ro \
+      "${PY_IMAGE}" \
+      python "/src/tests/${test}" \
+        --ch-url http://clickhouse:8123; then
+    status=1
+  fi
+done
 if [ "${status}" -ne 0 ]; then
   echo "--- ClickHouse log (tail) ---" >&2
   podman logs "${CH_NAME}" 2>&1 | tail -40 >&2

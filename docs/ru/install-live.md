@@ -316,6 +316,25 @@ python3 scripts/import_ha_sqlite.py \
 
 ## 8. Откат
 
+Если ClickHouse уже наполнен, экспортируйте его обратно в стоковый SQLite
+(схема HA 2026.11/2026.12, `SCHEMA_VERSION=53`):
+
+```bash
+python3 scripts/export_clickhouse_sqlite.py \
+  --ch-url http://127.0.0.1:8124 \
+  --ch-user ha --ch-password-file /run/secrets/ch_ha \
+  --sqlite-path /config/home-assistant_v2.db.new
+```
+
+Файл пишется во временный и атомарно переименовывается; существующий target
+требует `--overwrite`, `--dry-run` показывает counts/цель без записи. Переносятся
+`states`/`state_attributes`/`states_meta`, `events`/`event_types`/`event_data`,
+`statistics_meta`, часовые `statistics` и `statistics_short_term`, а также
+`statistics_runs` (чтобы стоковый HA не пересчитывал старую статистику).
+Не переносятся `last_reported_ts` и `old_state_id` (в ClickHouse их нет);
+`sum`/`last_reset_ts` для `has_sum` восстанавливаются по дельтам состояний, а
+круговая средняя — из `sin_state`/`cos_state`.
+
 1. Остановите HA.
 2. Уберите `custom_components/recorder` и `custom_components/recorder_clickhouse`.
 3. Верните прежний `recorder:` (SQLite/MySQL) и БД.

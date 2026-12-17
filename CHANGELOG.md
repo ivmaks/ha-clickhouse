@@ -11,6 +11,16 @@ for example `2026.12.0.1` targets the HA 2026.12 series. See
 
 ### Added
 
+* ClickHouse → stock HA SQLite reverse exporter
+  `scripts/export_clickhouse_sqlite.py` (HA schema version 53): streams
+  states/attributes/meta, events/types/data, statistics metadata and
+  hour/5-minute materialized statistics; reconstructs cumulative `sum`/reset
+  timestamps, circular means and `statistics_runs`, writes atomically with
+  `--overwrite` protection and `--dry-run`, and was verified to boot the stock
+  HA recorder.
+* SQLite round-trip integration test (`tests/integration_roundtrip.py`,
+  `ROUNDTRIP OK`) and exporter helper unit tests; `run_migration_sqlite_test.sh`
+  runs both SQLite import and round-trip tests.
 * SQLite → ClickHouse importer `scripts/import_ha_sqlite.py`: reads HA
   `home-assistant_v2.db` read-only through stdlib `sqlite3`, writes TSV batches
   over ClickHouse HTTP, and supports `--dry-run`, `--resume` with idempotent

@@ -709,10 +709,17 @@ def run_statistics_meta_phase(
     _require_tables(conn, ("statistics_meta",))
     print("importing statistics_meta", flush=True)
     started = time.monotonic()
+    meta_cols = columns(conn, "statistics_meta")
+    mean_type_expr = (
+        "COALESCE(mean_type, CASE WHEN has_sum THEN 0 ELSE 1 END)"
+        if "mean_type" in meta_cols
+        else "CASE WHEN has_sum THEN 0 ELSE 1 END"
+    )
     lines: list[str] = []
     for row in conn.execute(
         "SELECT statistic_id, COALESCE(source, 'recorder'), unit_of_measurement, "
-        "unit_class, has_mean, has_sum, name FROM statistics_meta ORDER BY id"
+        f"unit_class, has_mean, has_sum, {mean_type_expr}, name "
+        "FROM statistics_meta ORDER BY id"
     ):
         lines.append(
             _tsv_line(
@@ -723,7 +730,8 @@ def run_statistics_meta_phase(
                     row[3],
                     bool(row[4]) if row[4] is not None else True,
                     bool(row[5]) if row[5] is not None else False,
-                    row[6],
+                    int(row[6]) if row[6] is not None else 1,
+                    row[7],
                     datetime.now(UTC),
                 )
             )
@@ -739,6 +747,7 @@ def run_statistics_meta_phase(
             "unit_class",
             "has_mean",
             "has_sum",
+            "mean_type",
             "name",
             "updated_ts",
         ),

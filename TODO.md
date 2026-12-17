@@ -96,7 +96,7 @@ Roadmap to a public release. Items are ordered by priority; P0 blocks release.
 | Source | Forward to ClickHouse | Reverse from ClickHouse |
 |---|---|---|
 | MySQL | script (`scripts/import_ha_mysql.py`) | not implemented |
-| SQLite | script (`scripts/import_ha_sqlite.py`) | not implemented |
+| SQLite | script (`scripts/import_ha_sqlite.py`) | script (`scripts/export_clickhouse_sqlite.py`) |
 | PostgreSQL | not implemented | not implemented |
 
 - [ ] Add a PostgreSQL → ClickHouse importer. HA's recorder supports
@@ -104,7 +104,7 @@ Roadmap to a public release. Items are ordered by priority; P0 blocks release.
       reused through the `postgresql()` table function or a dedicated dumper.
 - [x] Turn the documented SQLite → ClickHouse path into a script and cover it
       with a test.
-- [ ] Add a ClickHouse → SQLite reverse export that recreates HA's stock
+- [x] Add a ClickHouse → SQLite reverse export that recreates HA's stock
       recorder schema, so the stock recorder can start on the target.
 - [ ] Add a ClickHouse → MySQL reverse export with the same schema guarantees.
 - [ ] Add a ClickHouse → PostgreSQL reverse export once the forward importer

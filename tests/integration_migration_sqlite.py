@@ -159,7 +159,8 @@ def create_fixture(path: Path) -> None:
             unit_class TEXT,
             has_mean INTEGER,
             has_sum INTEGER,
-            name TEXT
+            name TEXT,
+            mean_type INTEGER NOT NULL DEFAULT 1
         );
         CREATE TABLE statistics (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -313,6 +313,25 @@ fallback; column mapping is the same.
 
 ## 8. Rollback
 
+If ClickHouse is already populated, export it back to a stock SQLite database
+(HA 2026.11/2026.12 schema, `SCHEMA_VERSION=53`):
+
+```bash
+python3 scripts/export_clickhouse_sqlite.py \
+  --ch-url http://127.0.0.1:8124 \
+  --ch-user ha --ch-password-file /run/secrets/ch_ha \
+  --sqlite-path /config/home-assistant_v2.db.new
+```
+
+The file is written to a temporary path and atomically renamed; an existing
+target requires `--overwrite`, and `--dry-run` reports counts/target without
+writing. It exports `states`/`state_attributes`/`states_meta`,
+`events`/`event_types`/`event_data`, `statistics_meta`, hourly `statistics`,
+`statistics_short_term`, and `statistics_runs` (so stock HA does not recompile
+old statistics). `last_reported_ts` and `old_state_id` are not preserved (not
+stored in ClickHouse); `sum`/`last_reset_ts` for `has_sum` are reconstructed
+from state deltas and circular means from `sin_state`/`cos_state`.
+
 1. Stop HA.
 2. Remove `custom_components/recorder` and `custom_components/recorder_clickhouse`.
 3. Restore the previous `recorder:` configuration and database.
