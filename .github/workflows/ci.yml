@@ -85,9 +85,8 @@ jobs:
         run: ./scripts/run_migration_test.sh
 
   migration-sqlite:
-    # SQLite -> ClickHouse migration test (dry-run, resume, cutoffs, rollup).
+    # SQLite -> ClickHouse import + reverse round-trip; verified on GitHub-hosted Podman.
     runs-on: ubuntu-latest
-    continue-on-error: true
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
