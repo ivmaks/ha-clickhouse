@@ -2,7 +2,8 @@
 
 A ClickHouse storage backend for the Home Assistant recorder: columnar
 `MergeTree`/`AggregatingMergeTree` tables, native TTL retention, a 5-minute
-step-function statistics job and migrations from MySQL/SQLite.
+step-function statistics job and migrations from MySQL/PostgreSQL/SQLite
+(reverse exports back to stock HA SQLite/MySQL/PostgreSQL are included).
 
 ## Installation (two steps)
 

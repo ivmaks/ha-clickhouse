@@ -22,7 +22,8 @@ ruff format --check .
 |---|---|
 | Any Python code | unit tests, `ruff check .`, `ruff format --check .` |
 | Schema/statistics/read path | `./scripts/run_integration_test.sh` |
-| MySQL importer/schema | `./scripts/run_migration_test.sh` |
+| MySQL importer/schema/export | `./scripts/run_migration_test.sh` (import + reverse round-trip) |
+| PostgreSQL importer/schema/export | `./scripts/run_migration_postgres_test.sh` (import + reverse round-trip) |
 | SQLite importer/export | `./scripts/run_migration_sqlite_test.sh` (both import and round-trip) |
 | Recorder/history/logbook/statistics API patches | `./scripts/run_ha_smoke.sh` (overlay) and `SMOKE_MODE=shim ./scripts/run_ha_smoke.sh` |
 | Manifest/version/docs | `python3 scripts/check_version.py`, `hassfest` and HACS validation workflows |

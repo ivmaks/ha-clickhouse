@@ -1,9 +1,9 @@
 # Parity статистики HA: ступенчатая (time-weighted) модель
 
-Статус: **реализовано** (job, seed carry-in, бэкфилл). Parity-срез на реальном
-дампе пройден (1 час, см. §9); полный 90-дневный прогон — по мере бэкфилла.
-Схема: `statistics_5m`/`statistics`/`statistics_daily` остаются
-AggregateFunction-таблицами, но заполняются job'ом, а не MV.
+Статус: **реализовано** (SQL job, carry-in, бэкфилл). Parity-срез на реальном
+дампе пройден (1 час, см. §7); полный 90-дневный прогон выполнен.
+Схема: `statistics_5m`/`statistics`/`statistics_daily` — `AggregatingMergeTree`
+с AggregateFunction-колонками; заполняются `statistics_job.py`, MV нет.
 
 ## 1. Проблема
 
@@ -12,8 +12,8 @@ HA считает статистику по **ступенчатой функц�
 заполняются перенесённым значением (`sensor/recorder.py`,
 `_time_weighted_arithmetic_mean`).
 
-Текущая реализация (`statistics_5m`/`statistics` через MV по `states`) агрегирует
-только фактические точки. На реальном дампе:
+На момент замера реализация (`statistics_5m`/`statistics` через MV по `states`)
+агрегировала только фактические точки. На реальном дампе:
 
 | Проверка | Результат |
 |---|---|
@@ -23,129 +23,71 @@ HA считает статистику по **ступенчатой функц�
 | 5-минутные ряды | у HA бакет каждые 5 минут, у нас только при изменениях |
 | дельты `sum` (энергия) | 97% совпадают (остальное — смена единиц/сбросы) |
 
-Energy работает (state/sum), карточка статистики — нет.
+Energy работает (state/sum); карточка статистики на момент замера — нет, сейчас исправлено step-function job (§2).
 
-## 2. Целевая модель
+## 2. Реализованная модель
 
-### 2.1 `statistics_5m` — plain-таблица
+### 2.1 Таблицы
 
-```
-statistics_5m (
-    entity_id LowCardinality(String),
-    bucket    DateTime('UTC'),
-    min       Nullable(Float64),
-    max       Nullable(Float64),
-    mean      Nullable(Float64),   -- time-weighted
-    state     Nullable(Float64),   -- последнее значение бакета
-    total     Nullable(Float64),   -- кумулятивный sum (для has_sum)
-    samples   UInt32,
-    updated_ts DateTime64(3,'UTC')
-) ENGINE = ReplacingMergeTree(updated_ts)
-ORDER BY (entity_id, bucket)
-TTL bucket + toIntervalYear(5) DELETE
-```
+`statistics_5m`, `statistics` и `statistics_daily` — `AggregatingMergeTree` с
+`AggregateFunction`-колонками (`min_state`, `max_state`, `mean_state`,
+`sum_state`, `sin_state`, `cos_state`, `samples`, `first_state`,
+`last_state_num`, `last_state_text`, `max_updated_ts`), партиционирование по
+месяцу, TTL 5 лет. `statistics_5m` хранит одну строку на entity на каждый
+**завершённый** 5-минутный бакет, включая пустые (carry-in).
 
-* Одна строка на entity на **каждый** 5-минутный бакет, включая пустые (carry-in).
-* `ReplacingMergeTree` делает повторный пересчёт бакета идемпотентным.
+### 2.2 SQL job раз в 5 минут
 
-### 2.2 Job раз в 5 минут
+`statistics_job.py` (`run_statistics`) запускается по таймеру каждые 5 минут
+(и при старте HA):
 
-Задача в recorder (аналог HA-воркера, но вычисления в SQL):
+1. Читает watermark `5m` из `statistics_watermark` (ReplacingMergeTree по
+   `name`), берёт следующий завершённый бакет.
+2. `BUCKET_SQL` строит интервалы ступенчатой функции по `states_all` (raw + 5m):
+   `dur = min(next_ts, end) - max(ts, start)`; считает time-weighted
+   `mean/sin/cos`, `min/max`, `first/last`, `samples`. `SEED_SQL` делает
+   начальный carry-in, `CARRY_SQL` переносит последнее значение в пустые бакеты.
+3. После 5-минутных бакетов `rollup_hour` пересчитывает часовые строки
+   `statistics` из `statistics_5m` (среднее 5-минутных `mean`, min/max,
+   последние `state/sum`), `rollup_day` — суточные `statistics_daily` из
+   `statistics`.
+4. Watermark сдвигается на последний обработанный бакет; повторный запуск
+   идемпотентен. Бэкфилл старых периодов —
+   `python scripts/backfill_statistics.py --days 90` (bulk по дням,
+   `--per-bucket` — медленный отладочный режим).
 
-1. Определить последний завершённый бакет `[start, end)`, которого нет в watermark.
-2. Для каждого entity взять последнее состояние **до** `start` (carry-in) и все
-   изменения внутри окна, построить интервалы `value × duration`:
-   * `dur = min(next_ts, end) - max(ts, start)`;
-   * строки до `start` участвуют только если `next_ts > start`.
-3. `min/max` — по значениям интервалов, `mean = Σ(value·dur) / 300`,
-   `state = argMax(value, ts)`, `total` — кумулятивный sum (как в HA).
-4. Записать строки в `statistics_5m`; для entity без изменений — перенести
-   последнюю строку из предыдущего бакета.
+### 2.3 Чтение
 
-Эскиз SQL для одного бакета:
+* `period="5minute"` → `statistics_5m` через `*Merge`.
+* `period="hour"` → `statistics` через `*Merge`.
+* `day/week/month/year` → агрегация часовой таблицы на чтении (включает
+  текущий неполный день); `statistics_daily` поддерживается job'ом/импортерами
+  как долгосрочный суточный агрегат (TTL 5 лет).
+* `sum/change` считаются из `first`/`last`/дельт, круговые средние — через
+  `atan2(sin_sum, cos_sum)`; конверсия единиц применяется при чтении.
 
-```sql
-WITH
-    {start:DateTime} AS s,
-    {end:DateTime}   AS e
-SELECT
-    entity_id,
-    min(v)                         AS min,
-    max(v)                         AS max,
-    sum(v * dur) / 300             AS mean,
-    argMax(v, ts)                  AS state,
-    count()                        AS samples
-FROM
-(
-    SELECT
-        entity_id,
-        state_num AS v,
-        last_updated_ts AS ts,
-        dateDiff('second', greatest(ts, s), least(coalesce(next_ts, e), e)) AS dur
-    FROM
-    (
-        SELECT entity_id, state_num, last_updated_ts,
-               leadInFrame(last_updated_ts) OVER (
-                   PARTITION BY entity_id ORDER BY last_updated_ts
-               ) AS next_ts
-        FROM states
-        WHERE last_updated_ts >= s - INTERVAL 30 DAY
-          AND last_updated_ts <  e
-    )
-    WHERE state_num IS NOT NULL
-      AND coalesce(next_ts, e) > s
-)
-GROUP BY entity_id;
-```
+## 3. Миграция
 
-Ограничения эскиза: lookback должен покрывать самые «редкие» entity (30 дней —
-компромисс); пустые бакеты обрабатываются отдельным `INSERT ... SELECT` из
-предыдущего бакета `statistics_5m`.
+* Готовые статистики HA переносятся импортёрами
+  (`scripts/import_ha_{mysql,postgres,sqlite}.py --import-ha-statistics`) в
+  `statistics_meta`, `statistics` и `statistics_5m`; `--rollup-only`
+  досчитывает отсутствующие дни `statistics_daily`.
+* Старые raw-периоды (30 дней) бэкфиллятся `scripts/backfill_statistics.py`;
+  после 5-минутного прореживания `min/max/mean` старых периодов приблизительны,
+  `state` и дельты `sum` точны.
+* Сверка с `stats_mysql`/`stats_short_mysql` или исходной БД ведётся через
+  round-trip тесты и parity-срезы (§7).
 
-### 2.3 Часовая и суточная статистика
-
-* Часовая: **среднее 5-минутных `mean`** (ровно как `_compile_hourly_statistics`),
-  `min/max` — min/max 5-минутных, `state/total` — последний 5-минутный бакет.
-* Хранить как plain `ReplacingMergeTree` (или AggregatingMergeTree с
-  `avgState(mean)` — plain проще для идемпотентного пересчёта).
-* Суточная — из часовой/5-минутной, TTL 5 лет.
-
-### 2.4 Watermark
-
-```
-statistics_watermark(name String, bucket DateTime) ENGINE = ReplacingMergeTree
-ORDER BY name
-```
-
-`name = '5m'` → последний завершённый бакет. Job никогда не пересчитывает уже
-записанные бакеты (кроме ручного `--force`).
-
-## 3. Чтение
-
-* `statistics_during_period(period="5minute")` → `statistics_5m` (plain).
-* `hour/day/week/month/year` → часовая/суточная (plain), без `*Merge`.
-* `sum/change` — из кумулятивного `total` (дельты), как сейчас.
-* Конверсия единиц: `min/max/mean/state/sum/change` (уже сделана для sum/change).
-
-## 4. Миграция
-
-1. Создать новые таблицы; старые MV отключить.
-2. Бэкфилл `statistics_5m` из `states` за период raw-хранения (30 дней) и из
-   `states_5m` — за более старые периоды (5-минутное разрешение уже есть).
-3. Часовая/суточная — пересчитать из 5-минутной; старые точки (если нет 5m)
-   оставить как есть с пометкой «point-sample» в README.
-4. Сверка с `stats_mysql`/`stats_short_mysql` (дамп) по критериям §6.
-
-## 5. Производительность
+## 4. Производительность
 
 * Job обрабатывает один 5-минутный бакет: для 1 235 entity это единицы тысяч строк,
   время — десятки миллисекунд.
 * Бэкфилл: массовый режим по дням (`arrayJoin`), ~30 с на день; на проверенном
   дне результат совпал с per-bucket (`min/max/mean/state` — 0 расхождений),
   с HA — 34/68/6988 расхождений при средней ошибке mean 0,012.
-* Чтение 5m/часовой — plain-таблицы, без merge-комбинаторов, быстрее текущего.
+* Чтение 5m/часовой — через `*Merge` из `AggregatingMergeTree`; дневные периоды — агрегация часовой таблицы на чтении.
 
-## 6. Критерии приёмки
+## 5. Критерии приёмки
 
 | Метрика | Порог |
 |---|---|
@@ -156,16 +98,16 @@ ORDER BY name
 | Пустые бакеты | carry-in значение, как у HA |
 | Смена единиц | конверсия применяется к sum/change |
 
-## 7. Риски
+## 6. Риски
 
 * Carry-in для очень редких entity: нужен lookback или отдельный запрос
   «последнее состояние до start».
-* Пересечение с downsampling: job должен читать `states_all` (raw + 5m), иначе
-  после 30 дней данные исчезнут до пересчёта.
+* Пересечение с downsampling: job читает `states_all` (raw + 5m); это нужно
+  сохранять, иначе после 30 дней данные исчезнут до пересчёта.
 * Пересчёт при смене единиц/сбросах — требует явного окна пересчёта.
 * HA может менять алгоритм между версиями — держать parity-тест на дампе.
 
-## 9. Parity на реальном дампе (срез)
+## 7. Parity на реальном дампе (срез)
 
 1 час (2026-11-20 12:00–13:00), все statistic_id:
 
@@ -200,7 +142,7 @@ ORDER BY name
 
 ## 8. Что не входит
 
-* Logbook (отдельная задача: `EventProcessor.get_events`).
-* Круговая средняя (`CIRCULAR`) — поддержана: `sin_state`/`cos_state` в
-  5m/часовой/суточной, `statistics_meta.mean_type`, `atan2` при чтении.
-* Импортированные внешние статистики (`statistics_import`) уже plain и не меняются.
+* Logbook реализован отдельно: адаптер `logbook_api.py` подменяет
+  `EventProcessor.get_events` и проверен live на HA 2026.11.2 и 2026.12.2.
+* Импортированные внешние статистики (`statistics_import`) уже plain и не
+  пересчитываются job'ом.

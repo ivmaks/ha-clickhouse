@@ -35,16 +35,17 @@ Do not include real passwords, tokens, or personal history data.
 - ClickHouse HTTP/HTTPS (8123/8443) must not be exposed to the internet; use a
   firewall or reverse proxy with TLS, and a dedicated `ha` user limited to the
   `ha` database (see `docs/en/install-live.md` §2).
-- Migration importers use `log_queries=0`, but MySQL/MariaDB credentials in
-  `mysql()` table queries remain visible in `system.processes` /
-  `SHOW PROCESSLIST` while running. Use dedicated read-only MySQL users,
-  password files, remove temporary ClickHouse grants (`READ ON MYSQL`,
-  `CREATE TEMPORARY TABLE ON *.*`) afterwards, and rotate temporary passwords
-  (`docs/en/install-live.md` §7.2).
+- Migration importers use `log_queries=0`, but MySQL/MariaDB and PostgreSQL
+  credentials in `mysql()`/`postgresql()` table queries remain visible in
+  `system.processes` / `SHOW PROCESSLIST` while running. Use dedicated read-only
+  source users, password files, remove temporary source grants (`READ ON MYSQL`,
+  `READ ON POSTGRES`, `CREATE TEMPORARY TABLE ON *.*`) afterwards, and rotate
+  temporary passwords (`docs/en/install-live.md` §7.2). Revoke
+  `SELECT ON system.query_log` from the `ha` user (§2.1).
 - Back up ClickHouse separately: HA backups do not include ClickHouse data and
   recorder backup locks are no-ops for ClickHouse.
 - The `recorder_clickhouse/status` websocket command is admin-only and never
   returns passwords or secrets.
-- `scripts/import_ha_*.py` and `scripts/export_clickhouse_sqlite.py` write to a
+- `scripts/import_ha_*.py` and `scripts/export_clickhouse_*.py` write to a
   temporary file/table and require explicit overwrite/cutoff flags; review
   `--dry-run` output before touching production data.

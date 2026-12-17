@@ -1,7 +1,8 @@
 # Установка в живой Home Assistant
 
-Проверено на HA **2026.12.2 / 2026.12.0 / 2026.11.2** и ClickHouse **25.8 LTS /
-26.4 / 26.5 / 26.8 LTS / 26.11** (эксплуатируется на 26.5.7.64). Оба варианта
+Проверено на HA **2026.12.2 / 2026.12.0 / 2026.11.2** и ClickHouse **25.8.33.6 /
+26.4.5.143 / 26.5.7.64 / 26.8.66.20 LTS / 26.10.3.7 / 26.11.21.36**
+(эксплуатируется на 26.5.7.64). Оба варианта
 установки (overlay и shim) проверены на HA 2026.11.2 + ClickHouse 25.8.33.6;
 HA 2026.12.x проверен отдельно. Понадобится `clickhouse-connect==1.14.0`
 (ставится из `manifest.json`).
@@ -73,6 +74,7 @@ REVOKE SELECT ON system.query_log FROM ha;
 
 ```sql
 GRANT READ ON MYSQL;
+GRANT READ ON POSTGRES;
 GRANT CREATE TEMPORARY TABLE ON *.*;
 ```
 
@@ -87,6 +89,7 @@ GRANT CREATE TEMPORARY TABLE ON *.*;
   <query>REVOKE SELECT ON system.query_log FROM ha</query>
   <!-- только на время миграции -->
   <query>GRANT READ ON MYSQL</query>
+  <query>GRANT READ ON POSTGRES</query>
   <query>GRANT CREATE TEMPORARY TABLE ON *.*</query>
 </grants>
 ```
@@ -333,22 +336,24 @@ FROM system.parts WHERE database='ha' AND active GROUP BY table;
   `ha_ro` с `CONNECT`/`USAGE`/`SELECT` на таблицы `public` (и
   `GRANT READ ON POSTGRES`, `GRANT CREATE TEMPORARY TABLE ON *.*` в ClickHouse
   только на время импорта); после импорта отзовите эти гранты.
-- Передавайте пароли через `--mysql-password-file` и `--ch-password-file`,
-  а не в командной строке/истории shell.
+- Передавайте пароли через `--mysql-password-file` / `--pg-password-file` и
+  `--ch-password-file`, а не в командной строке/истории shell.
 - Скрипт выставляет `log_queries=0` для своих запросов, поэтому текст
-  `mysql(..., 'password')` не попадает в `system.query_log`. Пока запрос
-  выполняется, он виден в `system.processes`/`SHOW PROCESSLIST`; не давайте
-  этот доступ посторонним и выполняйте импорт в обслуживаемое окно.
-- После импорта удалите `GRANT READ ON MYSQL` и
-  `GRANT CREATE TEMPORARY TABLE ON *.*`, смените пароль временного
-  MySQL-пользователя. Проверьте очистку на стороне ClickHouse:
+  `mysql(..., 'password')`/`postgresql(..., 'password')` не попадает в
+  `system.query_log`. Пока запрос выполняется, он виден в
+  `system.processes`/`SHOW PROCESSLIST`; не давайте этот доступ посторонним и
+  выполняйте импорт в обслуживаемое окно.
+- После импорта удалите source-гранты (`GRANT READ ON MYSQL`,
+  `GRANT READ ON POSTGRES`, `GRANT CREATE TEMPORARY TABLE ON *.*`), смените
+  пароль временного пользователя источника. Проверьте очистку на стороне ClickHouse:
   ```sql
   SHOW GRANTS FOR ha;
   ```
-  В выводе не должно остаться `READ ON MYSQL` и
+  В выводе не должно остаться `READ ON MYSQL`, `READ ON POSTGRES` и
   `CREATE TEMPORARY TABLE ON *.*`; если остались — отзовите:
   ```sql
   REVOKE READ ON MYSQL FROM ha;
+  REVOKE READ ON POSTGRES FROM ha;
   REVOKE CREATE TEMPORARY TABLE ON *.* FROM ha;
   ```
 - Не храните пароли в `configuration.yaml`; используйте `!secret` и
@@ -529,4 +534,4 @@ ClickHouse; отдельные SQL-команды для апгрейда зап
 | `Not enough privileges: SHOW COLUMNS` | добавьте `GRANT SHOW COLUMNS ON ha.*` |
 | `Caught blocking call ... get_from_cache_threadsafe` | старый overlay; обновите код до версии с кэш-промахом, выполняемым в executor |
 | `AttributeError: ... statistics_meta_manager` | HA 2026.12+; обновите overlay до версии с `_StatisticsMetaManager` |
-| `ModuleNotFoundError: custom_components` при миграции | обновите `scripts/import_ha_mysql.py` (добавляет корень репозитория в `sys.path`) |
+| `ModuleNotFoundError: custom_components` при миграции | обновите `scripts/import_ha_*.py` (добавляют корень репозитория в `sys.path`) |

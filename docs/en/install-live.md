@@ -1,7 +1,8 @@
 # Installing in a live Home Assistant
 
-Tested with HA **2026.12.2 / 2026.12.0 / 2026.11.2** and ClickHouse **25.8 LTS
-/ 26.4 / 26.5 / 26.8 LTS / 26.11** (deployed on 26.5.7.64). Both installation
+Tested with HA **2026.12.2 / 2026.12.0 / 2026.11.2** and ClickHouse **25.8.33.6 /
+26.4.5.143 / 26.5.7.64 / 26.8.66.20 LTS / 26.10.3.7 / 26.11.21.36**
+(deployed on 26.5.7.64). Both installation
 variants (overlay and shim) are verified live on 2026.11.2, 2026.12.0 and
 2026.12.2. The backend needs `clickhouse-connect==1.14.0` (installed from
 `manifest.json`; in shim mode install it manually). See
@@ -72,6 +73,7 @@ For migration, these source grants are required (remove them afterwards):
 
 ```sql
 GRANT READ ON MYSQL;
+GRANT READ ON POSTGRES;
 GRANT CREATE TEMPORARY TABLE ON *.*;
 ```
 
@@ -86,6 +88,7 @@ If the user is defined in `users.d`/`users.xml`, SQL grants will not persist
   <query>REVOKE SELECT ON system.query_log FROM ha</query>
   <!-- migration only -->
   <query>GRANT READ ON MYSQL</query>
+  <query>GRANT READ ON POSTGRES</query>
   <query>GRANT CREATE TEMPORARY TABLE ON *.*</query>
 </grants>
 ```
@@ -327,23 +330,24 @@ anyway.
   `CONNECT`/`USAGE`/`SELECT` on `public` tables, plus
   `GRANT READ ON POSTGRES` and `GRANT CREATE TEMPORARY TABLE ON *.*` in
   ClickHouse only during the import; revoke them afterwards.
-- Pass secrets through `--mysql-password-file` and `--ch-password-file`, not
-  through shell history or process arguments.
+- Pass secrets through `--mysql-password-file` / `--pg-password-file` and
+  `--ch-password-file`, not through shell history or process arguments.
 - The script sets `log_queries=0` for its requests, so the
-  `mysql(..., 'password')` text is not written to `system.query_log`. While a
-  request is running it is still visible in `system.processes`/`SHOW
-  PROCESSLIST`; restrict that access and run the import in a maintenance
-  window.
-- After the import, remove `GRANT READ ON MYSQL` and
-  `GRANT CREATE TEMPORARY TABLE ON *.*`, and rotate the temporary MySQL
-  password. Verify the cleanup on the ClickHouse side:
+  `mysql(..., 'password')`/`postgresql(..., 'password')` text is not written to
+  `system.query_log`. While a request is running it is still visible in
+  `system.processes`/`SHOW PROCESSLIST`; restrict that access and run the
+  import in a maintenance window.
+- After the import, remove the source grants (`GRANT READ ON MYSQL`,
+  `GRANT READ ON POSTGRES`, `GRANT CREATE TEMPORARY TABLE ON *.*`) and rotate
+  the temporary source password. Verify the cleanup on the ClickHouse side:
   ```sql
   SHOW GRANTS FOR ha;
   ```
-  The output must no longer contain `READ ON MYSQL` or
+  The output must no longer contain `READ ON MYSQL`, `READ ON POSTGRES` or
   `CREATE TEMPORARY TABLE ON *.*`; if it does, revoke them:
   ```sql
   REVOKE READ ON MYSQL FROM ha;
+  REVOKE READ ON POSTGRES FROM ha;
   REVOKE CREATE TEMPORARY TABLE ON *.* FROM ha;
   ```
 - Never store passwords in `configuration.yaml`; use `!secret` and a
@@ -525,4 +529,4 @@ update or invalidate entries.
 | `Not enough privileges: SHOW COLUMNS` | add `GRANT SHOW COLUMNS ON ha.*` |
 | `Caught blocking call ... get_from_cache_threadsafe` | stale overlay; update to the build that returns a cache miss on the event loop |
 | `AttributeError: ... statistics_meta_manager` | HA 2026.12+; update the overlay with `_StatisticsMetaManager` |
-| `ModuleNotFoundError: custom_components` during migration | update `scripts/import_ha_mysql.py` (it adds the repo root to `sys.path`) |
+| `ModuleNotFoundError: custom_components` during migration | update `scripts/import_ha_*.py` (they add the repo root to `sys.path`) |

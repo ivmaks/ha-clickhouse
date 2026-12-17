@@ -31,7 +31,7 @@ shim). HACS ставит только backend; overlay `recorder` копируе
 
 | Компонент | Проверено | Как |
 |---|---|---|
-| ClickHouse **25.8.33.6**, **26.4**, **26.5.7.64**, **26.8.66.20 LTS**, **26.10.3.7**, **26.11.21.36** | совместимо | интеграционный тест: DDL, MV, history, statistics, импорт, adjustments, rename, TTL, drop partitions |
+| ClickHouse **25.8.33.6**, **26.4.5.143**, **26.5.7.64**, **26.8.66.20 LTS**, **26.10.3.7**, **26.11.21.36** | совместимо | интеграционный тест: DDL, downsampling, job статистики, history, импорт, adjustments, rename, TTL, drop partitions |
 | Python **3.13**, **3.14.10** (образ HA 2026.12.2), **3.14.11**, **3.15.3** | unit-тесты OK | локальный прогон и CI-матрица; HA 2026.12.x требует Python 3.14.2+ |
 | `clickhouse-connect` **1.14.0** | закреплён в манифестах | последний стабильный релиз; `1.15.0rc1` — pre-release и не используется |
 
@@ -80,7 +80,7 @@ shim). HACS ставит только backend; overlay `recorder` копируе
 | Unit-тесты на интерпретаторе HA и Python 3.13/3.14/3.15 | `python -m unittest discover -s tests -t .`, CI-матрица |
 | Полный старт HA, создание схемы, запись состояний | контейнер с примонтированным `custom_components/` |
 | Живой read path: `history/history_during_period`, `history/stream`, `logbook/get_events`, `logbook/get_action_calls`, `recorder/list_statistic_ids`, `recorder/statistics_during_period` (5minute/hour), `recorder/info`, `recorder/database_usage`, `recorder_clickhouse/status` | `./scripts/run_ha_smoke.sh` (overlay) / `SMOKE_MODE=shim` в официальном образе HA |
-| DDL, MV, history, statistics в ClickHouse | `./scripts/run_integration_test.sh` |
+| DDL, downsampling, job статистики, history в ClickHouse | `./scripts/run_integration_test.sh` |
 
 Прогон API-пробы на любом поддерживаемом образе:
 

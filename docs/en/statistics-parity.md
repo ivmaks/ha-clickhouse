@@ -28,7 +28,9 @@ Measured on a real dump:
   `mean = Σ(v·dur)/300`, `min/max`, `first/last`, `samples`, weighted `sin/cos`.
 * Hourly — average of 5-minute means, min/max of 5-minute values, last
   state/sum (same as `_compile_hourly_statistics`).
-* Daily — average of hourly means, min/max, last state/sum.
+* Daily — average of hourly means, min/max, last state/sum (`statistics_daily`
+  is populated by the job/importers; the read path derives day/week/month/year
+  from hourly rows so the current partial day is included).
 * Circular means (`measurement_angle`): `sin_state`/`cos_state`, `atan2` at read.
 * `statistics_watermark` makes the job idempotent.
 
@@ -70,5 +72,5 @@ roughly 1 s/day; `--per-bucket` is the slow debug path.
 
 ## Not covered
 
-* Logbook runtime validation (adapter exists).
-* Imported external statistics keep their own plain table.
+* Imported external statistics keep their own plain table (`statistics_import`).
+* Logbook is implemented separately by `logbook_api.py` and verified live.

@@ -33,12 +33,12 @@ Core-рекордер глубоко завязан на SQLAlchemy: `db_schema`
 | Drop-in замена recorder в core (текущий код) | **<5%** | ломает архитектурные инварианты, private API, нет DB-матрицы |
 | Опциональный CH-бэкенд после рефакторинга storage-слоя | **10–15%** | нужен RFC и согласие maintainer’ов, multi-quarter |
 | Отдельная интеграция «экспорт аналитики в CH» (не recorder) | **30–40%** | не меняет recorder, читает события/БД, проще ревью |
-| Отдельный репозиторий/HACS-подобная поставка | **высокая** | полностью под нашим контролем |
+| Отдельный репозиторий (GitHub + HACS two-step) | **высокая** | полностью под нашим контролем |
 
 Причины низкого шанса для core:
 
 1. HA принципиально поддерживает транзакционные SQL-БД; ClickHouse не даёт
-   транзакций/UPDATE в привычном виде, а MV/job меняют модель статистики.
+   транзакций/UPDATE в привычном виде, а SQL job меняет модель статистики.
 2. Огромная поверхность: history, logbook, statistics, energy, purge, backup,
    миграции, сервисы, websocket API.
 3. Тесты HA гоняют recorder на SQLite/MySQL/PG; CH потребует отдельной матрицы
@@ -64,7 +64,7 @@ Core-рекордер глубоко завязан на SQLAlchemy: `db_schema`
 |---|---|---|
 | **Отдельный репозиторий (рекомендуется)** | полный контроль, быстрые релизы, можно менять private API | пользователь ставит вручную; HACS может отказать из-за домена `recorder` |
 | PR в core | «официально» | почти гарантированный отказ, долгое ревью, поддержка в core |
-| HACS-репозиторий | удобные обновления | HACS обычно не ставит интеграции, переопределяющие core-домен; нужна ручная установка |
+| HACS-репозиторий | удобные обновления backend'а | HACS ставит только backend; overlay `recorder` кладётся вручную (two-step, так и сделано) |
 | Форк HA | полный контроль | поддержка форка, отставание от релизов |
 
 **Рекомендация:** отдельный репозиторий + upstream RFC/issue со ссылкой на
@@ -74,11 +74,10 @@ Core-рекордер глубоко завязан на SQLAlchemy: `db_schema`
 ### 5.1 Структура репозитория
 
 ```
-overlay/recorder/                     # overlay (домен recorder)
-custom_components/recorder_clickhouse/ # библиотека/бэкенд
-docs/                                  # install-live, parity, strategy
-sql/                                   # DDL
-scripts/                               # import, backfill, install shim
+overlay/recorder/                      # overlay (домен recorder)
+custom_components/recorder_clickhouse/ # backend + schema.sql/migrations.py
+docs/{ru,en}/                          # install-live, parity, strategy, demo
+scripts/                               # import/export, backfill, install shim, tests
 tests/                                 # unit + integration (podman)
 deploy/                                # compose + users.d
 ```

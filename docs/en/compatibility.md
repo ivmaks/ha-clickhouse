@@ -31,7 +31,7 @@ Both variants are checked by `./scripts/run_ha_smoke.sh` (set
 
 | Component | Verified | How |
 |---|---|---|
-| ClickHouse **25.8.33.6**, **26.4**, **26.5.7.64**, **26.8.66.20 LTS**, **26.10.3.7**, **26.11.21.36** | compatible | integration test: DDL, MVs, history, statistics, imports, adjustments, rename, TTL, partition drops |
+| ClickHouse **25.8.33.6**, **26.4.5.143**, **26.5.7.64**, **26.8.66.20 LTS**, **26.10.3.7**, **26.11.21.36** | compatible | integration test: DDL, downsampling, statistics job, history, imports, adjustments, rename, TTL, partition drops |
 | Python **3.13**, **3.14.10** (HA 2026.12.2 image), **3.14.11**, **3.15.3** | unit tests OK | local runs and CI matrix; HA 2026.12.x requires Python 3.14.2+ |
 | `clickhouse-connect` **1.14.0** | pinned in manifests | latest stable; `1.15.0rc1` is a pre-release and is not used |
 
@@ -81,7 +81,7 @@ HA's own `2026.12.2` patches.
 | Unit tests on the HA interpreter and Python 3.13/3.14/3.15 | `python -m unittest discover -s tests -t .`, CI matrix |
 | Full HA startup, schema creation, state ingest | container with `custom_components/` mounted |
 | Live read path: `history/history_during_period`, `history/stream`, `logbook/get_events`, `logbook/get_action_calls`, `recorder/list_statistic_ids`, `recorder/statistics_during_period` (5minute/hour), `recorder/info`, `recorder/database_usage`, `recorder_clickhouse/status` | `./scripts/run_ha_smoke.sh` (overlay) / `SMOKE_MODE=shim` inside an official HA image |
-| ClickHouse DDL, MVs, history, statistics | `./scripts/run_integration_test.sh` |
+| ClickHouse DDL, downsampling, statistics job, history | `./scripts/run_integration_test.sh` |
 
 Run the API probe against any supported image:
 

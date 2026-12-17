@@ -9,11 +9,11 @@ Roadmap to a public release. Items are ordered by priority; P0 blocks release.
 - [x] Add GitHub remote `ivmaks/ha-clickhouse` and create release tag `v0.2.0`.
 - [x] Bump `version` in both `custom_components/*/manifest.json` and `pyproject.toml`.
 - [x] Add a GitHub release with the source archive.
-- [x] Decide how to present the `recorder` domain override: **manual install
-      only** for 0.2.0. HACS requires a single `custom_components/<domain>`
-      directory, while overlay mode needs both `recorder` (override) and
-      `recorder_clickhouse` (backend). Listing the repo in HACS would manage
-      only the first directory and install a broken override.
+- [x] Decide how to present the `recorder` domain override: initial 0.2.0
+      shipped manual install only. Later HACS packaging moved the overlay to
+      `overlay/recorder/` (two-step HACS install: backend via HACS, overlay
+      copied manually) — HACS still manages only
+      `custom_components/recorder_clickhouse`.
 
 ### CI and compatibility
 

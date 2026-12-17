@@ -46,7 +46,7 @@ The recorder is deeply tied to SQLAlchemy (`db_schema`, `migration`,
 |---|---|---|
 | **Separate repository (recommended)** | full control, fast releases | manual install; HACS may reject a core-domain override |
 | PR to core | official | almost certain rejection, long review |
-| HACS repository | easy updates | HACS usually refuses integrations overriding a core domain |
+| HACS repository | easy backend updates | HACS installs only the backend; `recorder` overlay is copied manually (two-step, implemented) |
 | HA fork | full control | maintain a fork, lag behind releases |
 
 **Recommendation:** separate repository + upstream RFC/issue referencing

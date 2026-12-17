@@ -34,8 +34,10 @@ components name the HA series, the fourth is the backend release. See
 
 * Schema upgrades run automatically (`ha.schema_version`, `migrations.py`);
   take a ClickHouse snapshot before upgrading across schema versions.
-* Importers: `scripts/import_ha_mysql.py`, `scripts/import_ha_sqlite.py`.
-  Reverse rollback: `scripts/export_clickhouse_sqlite.py`.
+* Importers: `scripts/import_ha_mysql.py`, `scripts/import_ha_postgres.py`,
+  `scripts/import_ha_sqlite.py`.
+  Reverse rollback: `scripts/export_clickhouse_sqlite.py` (SQLite) and
+  `scripts/export_clickhouse_sql.py --target mysql|postgresql` (SQL dump).
 * HACS installs only `custom_components/recorder_clickhouse`; re-copy
   `overlay/recorder/` to `<config>/custom_components/recorder/` when it changed.
 
@@ -43,12 +45,13 @@ components name the HA series, the fourth is the backend release. See
 
 * Unit tests: Ran N tests ... OK
 * Integration: `INTEGRATION OK`
-* Migration: `MIGRATION OK`, `SQLITE MIGRATION OK`, `ROUNDTRIP OK`
+* Migration: `MIGRATION OK`, `POSTGRES MIGRATION OK`, `SQLITE MIGRATION OK`,
+  `ROUNDTRIP OK`, `ROUNDTRIP SQL OK`
 * Live HA smoke: overlay + shim on <versions>
 * Hassfest and HACS validation: green; full Ruff + `ruff format --check`
 
 ## Install
 
-* English: [`docs/en/install-live.md`](docs/en/install-live.md)
-* Русский: [`docs/ru/install-live.md`](docs/ru/install-live.md)
+* English: [`docs/en/install-live.md`](en/install-live.md)
+* Русский: [`docs/ru/install-live.md`](ru/install-live.md)
 ```

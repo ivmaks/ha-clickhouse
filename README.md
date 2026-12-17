@@ -22,7 +22,7 @@
 Проверено на:
 
 * Home Assistant **2026.12.2** (полный старт в официальном образе), **2026.12.0**, **2026.11.2** и **2026.11.3** (совместимость по приватным API);
-* ClickHouse **25.8.33 / 26.4 / 26.5.7 / 26.8.66.20 LTS / 26.10.3.7 / 26.11.21.36**;
+* ClickHouse **25.8.33.6 / 26.4.5.143 / 26.5.7.64 / 26.8.66.20 LTS / 26.10.3.7 / 26.11.21.36**;
 * Python **3.13 / 3.14 / 3.15**, `clickhouse-connect==1.14.0`.
 
 Текущий релиз: `2026.12.0.2` — первые три части означают серию HA, четвёртая — номер
@@ -35,9 +35,9 @@
 | `states`, `states_meta`, `state_attributes`         | `ha.states` (`entity_id LowCardinality`, JSON атрибутов строкой, ZSTD)    |
 | `events`, `event_types`, `event_data`               | `ha.events` (`event_type LowCardinality`, JSON строкой, ZSTD)             |
 | `old_state_id`, `state_id` (AUTOINCREMENT)          | нет; предыдущее состояние считается `lagInFrame()` при чтении             |
-| `statistics`, `statistics_short_term`, `statistics_runs` | `ha.statistics` + `ha.statistics_daily` (`AggregatingMergeTree`) и 2 MV |
-| воркер `statistics.py` (5 мин / час)                | `states_to_statistics_mv` / `states_to_daily_mv` на стороне ClickHouse    |
-| `recorder_runs`, `schema_changes`                   | нет                                                                        |
+| `statistics`, `statistics_short_term`, `statistics_runs` | `ha.statistics` (hour) + `ha.statistics_5m` (5m) + `ha.statistics_daily` (`AggregatingMergeTree`) |
+| воркер `statistics.py` (5 мин / час)                | SQL job `statistics_job.py` (5m → hourly → daily), без MV и Python-воркера |
+| `recorder_runs`, `schema_changes`                   | нет; версии схемы пишутся в `ha.schema_version`                            |
 | построчный `DELETE` в purge                         | `TTL` + `ALTER TABLE ... DROP PARTITION`                                  |
 | ORM-сессии, `session_scope()`                       | `clickhouse-connect` (HTTP/LZ4), thread-local клиент на воркер             |
 
@@ -54,7 +54,10 @@ flowchart LR
   ING -->|INSERT batch, LZ4| CH
 
   subgraph CH[ClickHouse]
-    S[(states<br/>MergeTree)] --> JOB[[statistics_job<br/>5 min, step function]]
+    S[(states<br/>MergeTree)] -.->|downsample every 6 h, raw older 30 days| S5[(states_5m<br/>ReplacingMergeTree)]
+    S --> ALL[(states_all<br/>Merge)]
+    S5 --> ALL
+    ALL --> JOB[[statistics_job<br/>5 min / hour / day]]
     JOB --> ST[(statistics_5m)]
     JOB --> SH[(statistics<br/>hourly)]
     JOB --> SD[(statistics_daily)]
@@ -63,18 +66,20 @@ flowchart LR
     ADJ[(statistics_adjustments)]
   end
 
-  READ --> S
+  READ --> ALL
   READ --> ST
+  READ --> SH
   READ --> SD
   READ --> META
   READ --> IMP
+  READ --> ADJ
 ```
 
 Ключевые решения:
 
 * **Один INSERT на батч** (2–5 секунд или 500–1000 строк) — защита от `Too many parts`.
 * **`state_num Nullable(Float64)`** заполняется при записи (`on/off` → `1.0/0.0`,
-  `unknown/unavailable` → `NULL`), поэтому MV не парсит строки на лету.
+  `unknown/unavailable` → `NULL`), поэтому SQL job не парсит строки на лету.
 * **`statistics_meta` остаётся**: это не таблица дедупликации, а конфигурация статистики
   (unit, `has_mean`/`has_sum`, name) без которой не работают карточка статистики и Energy.
 * **TTL вместо DELETE**: `ALTER TABLE ... MODIFY TTL` применяется из `purge_keep_days` при старте,
@@ -97,15 +102,18 @@ flowchart LR
 | `ha.events`                 | `MergeTree`          | `ORDER BY (event_type, time_fired_ts)`        |
 | `ha.statistics`             | `AggregatingMergeTree` | `ORDER BY (entity_id, hour)`                |
 | `ha.statistics_5m`          | `AggregatingMergeTree` | `ORDER BY (entity_id, bucket)` (5 минут)    |
-| `ha.statistics_daily`       | `AggregatingMergeTree` | `ORDER BY (entity_id, day)`                 |
+| `ha.statistics_daily`       | `AggregatingMergeTree` | `ORDER BY (entity_id, day)` (суточный агрегат) |
 | `ha.statistics_meta`        | `ReplacingMergeTree` | `ORDER BY statistic_id`                       |
 | `ha.statistics_import`      | `ReplacingMergeTree` | `ORDER BY (statistic_id, start)`              |
 | `ha.statistics_adjustments` | `ReplacingMergeTree` | `ORDER BY (statistic_id, start, id)`          |
 
-MV агрегируют **на каждый INSERT**: `minState/maxState/avgState/sumState/countState/argMinState/argMaxState`.
-Дневная таблица строится из `states`, а не из часовой — так `argMin/argMax` остаются точными,
-а `mean` считается при чтении как `sumMerge(sum_state) / countMerge(samples)`, чтобы часы с разным
-числом сэмплов не весили одинаково.
+Таблицы `statistics_5m`/`statistics`/`statistics_daily` хранят AggregateFunction-состояния
+(`minState/maxState/avgState/sumState/countState/argMinState/argMaxState`), но заполняются
+не MV, а SQL-джобом `statistics_job.py`: 5-минутные бакеты строятся из `states_all`,
+часовые — из `statistics_5m`, суточные — из `statistics` (`rollup_day`). Чтение 5-минутного
+и часового ряда идёт через `*Merge`; периоды day/week/month/year агрегируются на чтении
+из часовой таблицы (чтобы включать неполный текущий день), а `statistics_daily`
+поддерживается job'ом/импортерами как долгосрочный суточный агрегат.
 
 ## 4. Установка
 
@@ -121,19 +129,19 @@ MV агрегируют **на каждый INSERT**: `minState/maxState/avgStat
 |                                               | `version`          | `2026.12.0.2`                             | обязательно для custom-интеграций, см. [`docs/ru/compatibility.md`](docs/ru/compatibility.md) |
 |                                               | `requirements`     | `["clickhouse-connect==1.14.0"]`          | драйвер ставится до импорта overlay |
 |                                               | `dependencies`     | `["http", "websocket_api"]`               | те же, что у встроенного recorder |
-|                                               | `after_dependencies` | `["backup", "hassio"]`                  | не блокировать старт |
 |                                               | `integration_type` | `system`                                  | системная интеграция |
 |                                               | `iot_class`        | `local_push`                              | |
 | `custom_components/recorder_clickhouse/manifest.json` | `domain`   | `recorder_clickhouse`                     | библиотека + режим dual-write |
 |                                               | `requirements`     | `["clickhouse-connect==1.14.0"]`          | |
-|                                               | `after_dependencies` | `["http", "websocket_api"]`              | |
+|                                               | `dependencies`     | `[]`                                      | регистрируется через recorder/overlay |
+|                                               | `after_dependencies` | `["http", "websocket_api", "logbook", "recorder"]` | не блокировать старт |
 
 ## 6. Что работает
 
 | Функция HA                        | Статус | Как |
 | --------------------------------- | ------ | --- |
 | History (панель, `history/history_during_period`) | ✅ | `history_api.get_significant_states` + `lagInFrame`, формат `s/a/lu/lc/c` |
-| Statistics card, `recorder/get_statistics_metadata` | ✅ | `statistics_api.*` поверх MV |
+| Statistics card, `recorder/get_statistics_metadata` | ✅ | `statistics_api.*` поверх таблиц stats job (`*Merge`) |
 | Energy dashboard (`statistics/statistics_during_period`, `5minute/hour/day/week/month/year`) | ✅ | `*Merge`, `sum/change/last_reset`, импорт внешних статистик |
 | `recorder.purge`, `purge_entities`, `enable/disable`, `get_statistics` | ✅ | `DROP PARTITION` / TTL / `DELETE` |
 | `recorder/import_statistics`, `adjust_sum_statistics`, `clear_statistics`, `change_statistics_unit` | ✅ | `statistics_import`, `statistics_adjustments`, `DELETE` |
@@ -177,9 +185,12 @@ MV агрегируют **на каждый INSERT**: `minState/maxState/avgStat
 
 ## 8. Эксплуатация
 
-> **Целевая модель (proposal, `docs/ru/clickhouse-vs-mysql.md`):** история не удаляется;
-> объём контролируется прореживанием (raw → 5m → 1h → 1d). Текущий код пока применяет
-> TTL 5 лет; прореживание с 30 дней (сам механизм 5m-тира — следующий шаг).
+> **Retention и прореживание (реализовано):** жёсткий TTL 5 лет; raw `states` старше
+> 30 дней (`downsample_after_days`) job раз в 6 часов сворачивает в `states_5m`
+> (`ReplacingMergeTree`, 1 строка на entity/5 минут) и удаляет старые raw-партиции
+> через `DROP PARTITION`; History читает `states_all` (raw + 5m). Статистика
+> 5m/1h/1d хранится 5 лет (`statistics_job.py` раз в 5 минут). Детали и размеры —
+> [`docs/ru/install-live.md`](docs/ru/install-live.md) §8–§9.
 
 **Retention.** TTL переписывается при каждом старте из `purge_keep_days`:
 
@@ -232,18 +243,20 @@ recorder пишет предупреждение в лог при старте (
 SELECT table, count() AS parts, sum(bytes_on_disk) / 1e9 AS gb
 FROM system.parts WHERE database = 'ha' AND active GROUP BY table;
 
+-- выполнять под admin-пользователем: у ha доступ к query_log отозван (§2.1 install-live)
 SELECT event_time, query_duration_ms, read_rows, memory_usage
 FROM system.query_log WHERE type = 'QueryFinish' ORDER BY event_time DESC LIMIT 20;
 
 SELECT * FROM system.mutations WHERE database = 'ha' AND NOT is_done;
 ```
 
-**Настройки сервера (рекомендуется):** лимит памяти под MV-агрегацию, `max_insert_block_size`,
+**Настройки сервера (рекомендуется):** лимит памяти под job-агрегацию и запросы, `max_insert_block_size`,
 `async_insert` при всплесках. Все они описаны в `deploy/clickhouse-compose.yml`
 (поднимает ClickHouse 25.8 с loopback-портами и healthcheck).
 
-**Бэкап:** `BACKUP TABLE ha.states TO Disk(...)` или снапшот тома `clickhouse/data`;
-SQLite-бэкап HA (`backup` integration) продолжает работать — БД HA больше не содержит истории.
+**Бэкап:** `BACKUP TABLE ha.states TO Disk(...)` или снапшот тома `clickhouse/data`.
+Штатный backup HA данных ClickHouse не включает — бэкапьте CH отдельно
+(см. [`docs/ru/install-live.md`](docs/ru/install-live.md) §9).
 
 ### 8.1 Индексы пропуска (измерено)
 
@@ -275,8 +288,7 @@ SQLite-бэкап HA (`backup` integration) продолжает работат�
 по диапазону `last_updated_ts`; чтение восстанавливает `lc = coalesce(lc, lu)`. Индекс по `last_changed_ts`
 такому запросу не помогает, поэтому из DDL он удалён. Синтетический замер
 (−48…−60%) фильтровал `last_changed_ts` как самостоятельный временной ряд —
-это не тот запрос, который делает HA. Для logbook по времени всё ещё нужен
-Для logbook по времени HA фильтрует по `last_updated_ts`: для одного entity
+это не тот запрос, который делает HA. Для logbook по времени HA фильтрует по `last_updated_ts`: для одного entity
 работает PK, для «всех entity» — автоматический minmax по ключу сортировки;
 projection не нужен.
 
@@ -303,7 +315,7 @@ SELECT — отсечение по времени делает `ORDER BY` + minm
 
 | Таблица | Партиция | Почему |
 |---|---|---|
-| `states`, `events` | **месяц** | TTL 10–30 дней, высокая скорость записи. Неделя даст 4× больше parts/метаданных, а выигрыш возможен только при TTL ≤ 7–14 дней и потоке в десятки GB/сутки (`ttl_only_drop_parts = 1`). |
+| `states`, `events` | **месяц** | TTL 5 лет; raw `states` прореживается после 30 дней в `states_5m`. Месяц даёт минимум parts; неделя имеет смысл только при `ttl_only_drop_parts = 1` и TTL ≤ 7–14 дней. |
 | `statistics` (hourly) | **месяц** | 10 лет = 120 партиций, это ничто; TTL по годам; запросы идут по `(entity_id, hour)`. |
 | `statistics_daily` | **месяц** | то же, объём ещё меньше. |
 | `statistics_import` | **месяц** | таблица маленькая, партиции нужны только для ручного `DROP PARTITION`. Bulk-импорт за много лет чанкуется в `import_statistics()` (не больше 12 месяцев на INSERT), иначе ClickHouse падает с `TOO_MANY_PARTS (>100)`. |
@@ -388,7 +400,7 @@ backfill), поэтому `get_from_cache_threadsafe` в event loop не ход�
 python3 -m unittest discover -s tests -t .
 
 # интеграционный тест: поднимает ClickHouse 25.8 + python:3.13-slim,
-# прогоняет DDL, MV, history, statistics, import, adjust, rename, purge
+# прогоняет DDL, downsampling, job статистики, history, import, adjust, rename, purge
 ./scripts/run_integration_test.sh
 
 # живой read-path smoke: ClickHouse + официальный образ HA,
@@ -424,7 +436,7 @@ HA_IMAGE=ghcr.io/home-assistant/home-assistant:2026.11.2 ./scripts/run_ha_smoke.
 | `statistics_short_term` | 8 625 021 | 5-минутные, 90 дней |
 
 Импорт `scripts/import_ha_mysql.py`: **1 м 20 с** на 19,6 млн строк (≈250 тыс/с) вместе с
-работой MV, количество строк совпало с MySQL до единицы.
+работой MV на момент замера (сейчас MV нет, см. §11), количество строк совпало с MySQL до единицы.
 
 ### 10.1 Что выяснилось
 
@@ -439,7 +451,8 @@ HA_IMAGE=ghcr.io/home-assistant/home-assistant:2026.11.2 ./scripts/run_ha_smoke.
 2. **Статистика HA — ступенчатая и time-weighted.** `sensor/recorder.py` берёт
    последнее состояние перед окном, все изменения внутри и считает `mean` как среднее,
    взвешенное по длительности интервалов; пустые 5-минутные окна заполняются
-   перенесённым значением. Наш MV агрегирует только фактические точки.
+   перенесённым значением. На момент замера наш MV агрегировал только фактические
+   точки (сейчас заменён job'ом §11).
    Следствия на реальных данных:
    * `has_sum=true`: `state` совпадает в 20 763/20 763 бакетах (0 расхождений);
    * `has_sum=false`: `min/max` расходятся в 15–19% бакетов, `mean` — в 92%
@@ -458,7 +471,7 @@ HA_IMAGE=ghcr.io/home-assistant/home-assistant:2026.11.2 ./scripts/run_ha_smoke.
    но запросов по атрибутам нет, а вставка JSON в 50–75× дороже; решение не меняется.
 5. **Размер**: `states` 460 MiB в ClickHouse против 1967 MiB данных + 1955 MiB индексов
    в MySQL (плюс 75 MiB `state_attributes`). Итого ~8× меньше с индексами и ~4,4× меньше
-   по «сырым» данным. Часовые MV — 14 MiB / 333 тыс. строк (у HA 395 MiB / 5 млн строк
+   по «сырым» данным. Часовые агрегаты (MV на момент замера) — 14 MiB / 333 тыс. строк (у HA 395 MiB / 5 млн строк
    из-за другого покрытия и семантики).
 
 ### 10.3 Прореживание проверено на дампе
@@ -493,20 +506,17 @@ HA_IMAGE=ghcr.io/home-assistant/home-assistant:2026.11.2 ./scripts/run_ha_smoke.
 * Цифры MySQL получены с индексом по `last_changed_ts`, которого в стоковой схеме HA
   нет; без него `state changes` по всем entity на MySQL — полный скан (секунды).
 
-### 10.2 Что нужно для полного parity статистики (proposal)
+### 10.2 Что нужно было для полного parity статистики (реализовано в §11)
 
-Точное совпадение с UI требует шаговой модели:
+Точное совпадение с UI потребовало шаговой модели:
 
 * `statistics_5m` (`AggregatingMergeTree`) заполняется раз в 5 минут SQL-джобой с
-  оконной логикой (`lead(last_updated_ts)` → длительности, перенос последнего значения
-  в пустые бакеты);
-* часовая таблица — MV из 5-минутной: `avg(mean)`, `min/max`, последние `state/sum`
-  (ровно как `_compile_hourly_statistics` в HA);
+  оконной логикой (`leadInFrame(last_updated_ts)` → длительности, перенос последнего
+  значения в пустые бакеты);
+* часовая таблица строится из 5-минутной job'ом: `avg(mean)`, `min/max`, последние
+  `state/sum`;
 * конверсия единиц при смене `unit_of_measurement` (иначе дельты `sum` ломаются);
-* альтернатива — оставить point-sample MV и задокументировать отличие `min/max/mean`.
-
-Это изменение схемы и поведения, поэтому выносится отдельным proposal, а не
-применяется молча.
+* point-sample MV заменён job'ом; детали — [`docs/ru/statistics-parity.md`](docs/ru/statistics-parity.md).
 
 ## 11. Ступенчатая статистика (реализовано)
 

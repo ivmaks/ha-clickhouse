@@ -1,6 +1,7 @@
 -- =============================================================================
--- Home Assistant -> ClickHouse recorder schema, baseline v1
--- Tested on ClickHouse 25.8 LTS (MergeTree / AggregatingMergeTree).
+-- Home Assistant -> ClickHouse recorder schema, latest version v2
+-- (baseline v1 + forward migrations in migrations.py).
+-- Tested on ClickHouse 25.8 LTS (ReplacingMergeTree / AggregatingMergeTree).
 --
 -- This file is the canonical latest schema for fresh installations.
 -- `ensure_schema()` records applied versions in `schema_version` and upgrades
@@ -12,8 +13,9 @@
 --    LowCardinality(String); JSON blobs are raw strings compressed with ZSTD.
 --  * No old_state_id, no AUTOINCREMENT. "what changed" is derived at read time
 --    with the window function lagInFrame().
---  * Long term statistics are produced by the states_to_statistics_mv
---    materialized view on INSERT, there is no Python statistics worker.
+--  * Statistics are produced by statistics_job.py (5-minute SQL job):
+--    states_all -> statistics_5m -> statistics (hourly) -> statistics_daily.
+--    There are no materialized views and no Python statistics worker.
 --  * Retention is implemented with TTL. purge_api.py rewrites the TTL through
 --    ALTER TABLE ... MODIFY TTL, and drops whole partitions for instant purges.
 -- =============================================================================
@@ -22,7 +24,8 @@ CREATE DATABASE IF NOT EXISTS ha;
 
 -- -----------------------------------------------------------------------------
 -- 0. Schema version bookkeeping. `ensure_schema()` records every applied
---    version here; baseline v1 is this file.
+--    version here; fresh databases start at baseline v1 and apply the
+--    forward migrations up to SCHEMA_VERSION (currently 2).
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS ha.schema_version
 (

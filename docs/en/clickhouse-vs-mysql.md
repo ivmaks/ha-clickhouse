@@ -99,8 +99,8 @@ Context reuse ~1.5%, context bloom index is optional.
   deletion at 5-minute resolution.
 * Downsampling: raw 30 days (default), aggregates 5 years; TTL 5 years as a hard
   limit. `auto_purge: false` disables both.
-* Logbook: adapter replaces `EventProcessor.get_events`; runtime validation on a
-  live HA is still pending.
+* Logbook: adapter replaces `EventProcessor.get_events`; verified live on HA
+  2026.11.2/2026.12.2 (`logbook/get_events`, `logbook/get_action_calls`).
 
 ## 7. Retention model
 

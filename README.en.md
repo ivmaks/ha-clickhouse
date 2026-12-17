@@ -20,8 +20,8 @@ backend release. See [`docs/en/compatibility.md`](docs/en/compatibility.md) and
 | Overlay (HACS/manual backend + `overlay/recorder`) | ✅ live smoke | ✅ live smoke | ✅ live smoke |
 | Shim (`scripts/install.py --apply`) | ✅ live smoke | ✅ live smoke | ✅ live smoke |
 
-Compatible with ClickHouse **25.8.33, 26.4, 26.5.7, 26.8.66.20 LTS, 26.10.3.7
-and 26.11.21.36** and Python **3.13, 3.14 and 3.15**
+Compatible with ClickHouse **25.8.33.6, 26.4.5.143, 26.5.7.64, 26.8.66.20 LTS,
+26.10.3.7 and 26.11.21.36** and Python **3.13, 3.14 and 3.15**
 (`clickhouse-connect==1.14.0`).
 
 ## Documents
@@ -103,10 +103,9 @@ python3 -m unittest discover -s tests -t .
 ./scripts/run_integration_test.sh   # ClickHouse 25.8 in Podman
 ./scripts/run_ha_smoke.sh          # live read-path smoke on official HA image
 HA_IMAGE=ghcr.io/home-assistant/home-assistant:2026.11.2 ./scripts/run_ha_smoke.sh
-./scripts/run_migration_test.sh    # MySQL 8.4 -> ClickHouse migration test
-./scripts/run_migration_sqlite_test.sh  # SQLite -> ClickHouse -> SQLite round-trip
-./scripts/run_migration_test.sh         # MySQL import + stock-HA SQL reverse round-trip
-./scripts/run_migration_postgres_test.sh # PostgreSQL import + reverse round-trip
+./scripts/run_migration_test.sh         # MySQL -> ClickHouse -> MySQL round-trip
+./scripts/run_migration_postgres_test.sh # PostgreSQL -> ClickHouse -> PostgreSQL round-trip
+./scripts/run_migration_sqlite_test.sh   # SQLite -> ClickHouse -> SQLite round-trip
 ```
 
 ## Releases
