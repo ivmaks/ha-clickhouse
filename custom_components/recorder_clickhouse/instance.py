@@ -25,9 +25,10 @@ from typing import Any
 
 from .access import get_storage
 from .client import ClickHouseStorage
-from .const import DATA_INGESTOR, DATA_STORAGE, RecorderConfig, parse_config
+from .const import DATA_INGESTOR, DATA_INSTANCE, DATA_STORAGE, RecorderConfig, parse_config
 from .downsample import run_downsample
 from .ingest import BatchIngestor
+from .meta_cache import get_meta_cache
 from .migrations import SchemaVersionError
 from .purge_api import (
     apply_retention,
@@ -40,11 +41,15 @@ from .rows import ensure_utc
 from .statistics_api import (
     adjust_statistics,
     backfill_statistics_meta,
+    cache_meta_rows,
+    cached_metadata,
     change_statistics_unit,
     compile_missing_statistics,
     compile_statistics,
     delete_statistics_range,
+    get_metadata,
     import_statistics,
+    invalidate_metadata_cache,
     update_statistics_metadata,
 )
 from .statistics_job import run_statistics
@@ -75,6 +80,7 @@ class ClickHouseRecorder:
         )
         self.storage = storage or ClickHouseStorage(self.config)
         hass.data[DATA_STORAGE] = self.storage
+        hass.data[DATA_INSTANCE] = self
         self.keep_days = self.config.retention_days
         self.database_engine: Any = None
         self.states_manager = _StatesManager(self.storage)
@@ -186,6 +192,7 @@ class ClickHouseRecorder:
                 else:
                     await self.async_add_executor_job(remove_retention, self.storage)
                 await self.async_add_executor_job(backfill_statistics_meta, self.hass)
+                await self.async_add_executor_job(self.statistics_meta_manager.refresh)
                 await self.async_add_executor_job(self.states_manager.refresh_oldest_ts)
                 break
             except SchemaVersionError as err:
@@ -238,13 +245,21 @@ class ClickHouseRecorder:
             entity_filter=self._entity_filter,
             exclude_event_types=self._exclude_event_types,
             on_states_flushed=self.states_manager.note_state_ts,
+            on_meta_flushed=partial(cache_meta_rows, self.storage),
         )
         self.hass.data[DATA_INGESTOR] = self._ingestor
         self._ingestor.async_start()
 
     def async_register(self) -> None:
-        """Register the shutdown listener (listeners start with the ingestor)."""
+        """Register shutdown listener, periodic jobs and diagnostic websocket."""
         from homeassistant.const import EVENT_HOMEASSISTANT_STOP  # noqa: PLC0415
+
+        try:  # pragma: no cover - inside Home Assistant
+            from .status_api import register_status
+
+            register_status(self.hass)
+        except Exception:  # noqa: BLE001 - diagnostics must not block startup
+            _LOGGER.debug("Status websocket command not registered", exc_info=True)
 
         self._stop_listener = self.hass.bus.async_listen_once(
             EVENT_HOMEASSISTANT_STOP, self._handle_stop
@@ -490,61 +505,83 @@ class ClickHouseRecorder:
 
 
 class _StatisticsMetaManager:
-    """Minimal HA 2026.12 ``StatisticsMetaManager`` backed by ClickHouse.
+    """HA 2026.12 compatible statistics metadata manager backed by ClickHouse.
 
-    HA's statistics cache path calls ``get_from_cache_threadsafe`` before it
-    reaches ``list_statistic_ids`` (which is patched by the overlay). Reuse the
-    ClickHouse metadata query so both paths return the same shape.
+    Event-loop audit (HA 2026.12 callers):
+
+    * ``get_from_cache_threadsafe`` is called from the event loop by
+      ``recorder.statistics.async_list_statistic_ids``; it only reads the
+      in-memory LRU and never opens a ClickHouse connection.
+    * ``get_many`` / ``get`` / ``load`` / ``reset`` / ``adjust_lru_size`` are
+      called from HA executors or the recorder setup and may query ClickHouse
+      through ``load_meta`` (which also populates the shared cache).
+    * Writes (ingestor flush, import, unit change, metadata update/rename,
+      clear, backfill) keep the shared cache coherent; see ``statistics_api``
+      and ``BatchIngestor.on_meta_flushed``.
     """
 
     def __init__(self, recorder: Any) -> None:
         self._recorder = recorder
 
+    @property
+    def _storage(self) -> Any:
+        return getattr(self._recorder, "storage", None)
+
     def _load(
         self,
         statistic_ids: set[str] | None = None,
         statistic_type: str | None = None,
+        statistic_source: str | None = None,
     ) -> dict[str, tuple[int, dict[str, Any]]]:
-        from .statistics_api import get_metadata  # noqa: PLC0415
-
         return get_metadata(
             self._recorder.hass,
             statistic_ids=statistic_ids,
             statistic_type=statistic_type,
+            statistic_source=statistic_source,
         )
+
+    def refresh(self) -> int:
+        """Warm the cache with all metadata rows (run in executor)."""
+        return len(self._load())
 
     def get_from_cache_threadsafe(
         self, statistic_ids: set[str]
     ) -> dict[str, tuple[int, dict[str, Any]]]:
-        # This is called on the event loop. Never open a ClickHouse HTTP
-        # connection here; return a miss so HA falls back to the executor
-        # path (``list_statistic_ids``), which is patched by the overlay.
-        del statistic_ids
-        return {}
+        """Memory-only lookup safe for the Home Assistant event loop."""
+        storage = self._storage
+        if storage is None:
+            return {}
+        return cached_metadata(storage, statistic_ids)
 
     def get_many(
         self,
         session: Any,
-        *,
-        statistic_type: str | None = None,
         statistic_ids: set[str] | None = None,
+        statistic_type: str | None = None,
+        statistic_source: str | None = None,
     ) -> dict[str, tuple[int, dict[str, Any]]]:
         del session
-        return self._load(statistic_ids, statistic_type)
+        ids = set(statistic_ids) if statistic_ids is not None else None
+        return self._load(ids, statistic_type, statistic_source)
 
     def get(self, session: Any, statistic_id: str) -> tuple[int, dict[str, Any]] | None:
         return self.get_many(session, statistic_ids={statistic_id}).get(statistic_id)
 
-    # HA calls these during startup/repair; the overlay has no SQLAlchemy
-    # metadata cache to load or trim.
     def load(self, session: Any) -> None:
+        """Load all metadata into the cache (HA startup; executor only)."""
         del session
+        self.refresh()
 
     def reset(self) -> None:
-        return
+        """Drop cached metadata (HA shutdown/reset)."""
+        storage = self._storage
+        if storage is not None:
+            invalidate_metadata_cache(storage)
 
     def adjust_lru_size(self, new_size: int) -> None:
-        del new_size
+        storage = self._storage
+        if storage is not None:
+            get_meta_cache(storage).set_max_size(new_size)
 
 
 class _StatesManager:

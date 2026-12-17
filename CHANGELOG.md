@@ -11,6 +11,16 @@ for example `2026.12.0.1` targets the HA 2026.12 series. See
 
 ### Added
 
+* Observability: `recorder_clickhouse/status` admin websocket command
+  (sanitized config, schema version, ingestor backlog/flush/error counters,
+  metadata cache stats, ClickHouse latency and table rows/bytes/parts) plus
+  `BatchIngestor.status()` metrics.
+* Thread-safe LRU cache for `statistics_meta` (8192 entries) shared by
+  `get_from_cache_threadsafe` (memory only, event-loop safe), `get_metadata` and
+  the write paths (ingest flush, import, unit change, rename/delete, backfill);
+  `_StatisticsMetaManager` now matches the HA 2026.12 positional signatures.
+* Tests for the cache, status payload, ingest metrics and metadata manager;
+  live smoke checks `recorder_clickhouse/status` on supported HA images.
 * Schema versioning: `schema_version` table, `migrations.py` with ordered
   forward migrations, automatic upgrade of legacy unversioned databases
   (including the historical `mean_type`/`sin_state`/`cos_state` columns),

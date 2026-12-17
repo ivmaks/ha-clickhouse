@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 DOMAIN: Final = "recorder_clickhouse"
 DATA_STORAGE: Final = "recorder_clickhouse_storage"
 DATA_INGESTOR: Final = "recorder_clickhouse_ingestor"
+DATA_INSTANCE: Final = "recorder_clickhouse_instance"
 
 # ---------------------------------------------------------------------------
 # Defaults (overridable through configuration.yaml -> recorder:)

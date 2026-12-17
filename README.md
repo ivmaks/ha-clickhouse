@@ -359,10 +359,22 @@ WHERE query_id = '<id>' AND type = 'QueryFinish';
 ```
 
 
+### 8.4 Диагностика и статус
+
+Административная WS-команда `recorder_clickhouse/status` возвращает JSON:
+версию схемы, backlog/flush-счётчики ингестора (`flush_count`, `failed_flushes`,
+`last_flush_ts`, `last_flush_seconds`, `last_flush_rows`, `total_flushed`,
+`dropped_rows`, `last_error`), статистику LRU-кэша `statistics_meta`, latency
+ClickHouse (`probe`), размеры таблиц (`rows/bytes/parts`) и настройки без
+паролей. Кэш метаданных заполняется в executor и обновляется/сбрасывается
+писателями (`ingest` flush, `import_statistics`, смена единиц, rename/delete,
+backfill), поэтому `get_from_cache_threadsafe` в event loop не ходит в БД.
+Подробнее: [`docs/ru/install-live.md`](docs/ru/install-live.md) §9.2.
+
 ## 9. Тесты
 
 ```bash
-# 87 unit-тестов, без Home Assistant и без ClickHouse
+# 102 unit-теста, без Home Assistant и без ClickHouse
 python3 -m unittest discover -s tests -t .
 
 # интеграционный тест: поднимает ClickHouse 25.8 + python:3.13-slim,
@@ -379,7 +391,7 @@ HA_IMAGE=ghcr.io/home-assistant/home-assistant:2026.11.2 ./scripts/run_ha_smoke.
 ./scripts/run_migration_test.sh
 ```
 
-Ожидаемый результат: `Ran 87 tests ... OK`, `INTEGRATION OK`, `read-path smoke OK` и `MIGRATION OK`.
+Ожидаемый результат: `Ran 102 tests ... OK`, `INTEGRATION OK`, `read-path smoke OK` и `MIGRATION OK`.
 
 ## 10. Проверка на реальном дампе (HA 2026.11.2, MySQL 8.4.6)
 

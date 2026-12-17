@@ -218,6 +218,100 @@ class TestIngest(unittest.TestCase):
         asyncio.run(ingestor.async_flush())
         self.assertEqual(seen, [self.now])
 
+    def test_status_metrics_on_flush(self) -> None:
+        ingestor = make_ingestor(self.storage)
+        initial = ingestor.status()
+        self.assertEqual(initial["flush_count"], 0)
+        self.assertEqual(initial["backlog"], 0)
+        self.assertIsNone(initial["last_flush_ts"])
+
+        ingestor._handle_event(
+            FakeEvent(
+                "state_changed",
+                data={"new_state": FakeState("sensor.a", "1", when=self.now)},
+            )
+        )
+        ingestor._handle_event(FakeEvent("call_service", data={"domain": "light"}))
+        self.assertEqual(ingestor.status()["backlog"], 2)
+        self.assertEqual(ingestor.status()["backlog_states"], 1)
+        self.assertEqual(ingestor.status()["backlog_events"], 1)
+
+        asyncio.run(ingestor.async_flush())
+        status = ingestor.status()
+        self.assertEqual(status["backlog"], 0)
+        self.assertEqual(status["flush_count"], 1)
+        self.assertEqual(status["failed_flushes"], 0)
+        self.assertIsNotNone(status["last_flush_ts"])
+        self.assertEqual(
+            status["last_flush_rows"],
+            {"states": 1, "events": 1, "statistics_meta": 0},
+        )
+        self.assertEqual(
+            status["total_flushed"],
+            {"states": 1, "events": 1, "statistics_meta": 0},
+        )
+        self.assertIsNone(status["last_error"])
+
+    def test_failed_flush_metrics_and_requeue(self) -> None:
+        class FailingStorage(FakeStorage):
+            fail = True
+
+            def insert_with_retry(self, table, columns, rows, **kwargs):
+                if self.fail:
+                    raise RuntimeError("clickhouse down")
+                super().insert_with_retry(table, columns, rows, **kwargs)
+
+        storage = FailingStorage()
+        ingestor = make_ingestor(storage)
+        ingestor._handle_event(
+            FakeEvent(
+                "state_changed",
+                data={"new_state": FakeState("sensor.a", "1", when=self.now)},
+            )
+        )
+        with (
+            self.assertLogs("custom_components.recorder_clickhouse.ingest", level="ERROR"),
+            self.assertRaises(RuntimeError),
+        ):
+            asyncio.run(ingestor.async_flush())
+        failed = ingestor.status()
+        self.assertEqual(failed["flush_count"], 0)
+        self.assertEqual(failed["failed_flushes"], 1)
+        self.assertEqual(failed["backlog"], 1)
+        self.assertIn("clickhouse down", failed["last_error"])
+        self.assertIsNotNone(failed["last_error_ts"])
+
+        storage.fail = False
+        asyncio.run(ingestor.async_flush())
+        status = ingestor.status()
+        self.assertEqual(status["flush_count"], 1)
+        self.assertEqual(status["failed_flushes"], 1)
+        self.assertEqual(status["backlog"], 0)
+        self.assertEqual(status["total_flushed"]["states"], 1)
+
+    def test_meta_flushed_callback(self) -> None:
+        seen = []
+        ingestor = make_ingestor(self.storage, on_meta_flushed=seen.extend)
+        ingestor._handle_event(
+            FakeEvent(
+                "state_changed",
+                data={
+                    "new_state": FakeState(
+                        "sensor.temp",
+                        "21.5",
+                        when=self.now,
+                        attributes={
+                            "state_class": "measurement",
+                            "unit_of_measurement": "°C",
+                        },
+                    )
+                },
+            )
+        )
+        asyncio.run(ingestor.async_flush())
+        self.assertEqual([row.statistic_id for row in seen], ["sensor.temp"])
+        self.assertEqual(seen[0].unit_of_measurement, "°C")
+
 
 if __name__ == "__main__":
     unittest.main()

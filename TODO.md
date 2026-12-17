@@ -78,16 +78,16 @@ Roadmap to a public release. Items are ordered by priority; P0 blocks release.
 - [ ] Add brand assets (`brand/icon.png`) and pass HACS validation.
 - [ ] Document the two-step HACS install: HACS installs the backend, the
       `recorder` override is copied manually.
-- [ ] Cache `statistics_meta` asynchronously instead of always returning a
+- [x] Cache `statistics_meta` asynchronously instead of always returning a
       cache miss.
-- [ ] Audit every `statistics_meta_manager` call for event-loop safety.
+- [x] Audit every `statistics_meta_manager` call for event-loop safety.
 - [x] Add schema versioning and forward migrations for `schema.sql`.
 - [x] Add tests for `get_significant_states_serialized` output shape against HA.
-- [ ] Add tests for `_StatisticsMetaManager` and the 2026.12 adapters.
+- [x] Add tests for `_StatisticsMetaManager` and the 2026.12 adapters.
 - [ ] Add tests for overlay and shim installation on a real HA container.
 - [ ] Add backup/restore and TTL/downsampling integration tests.
 - [x] Add `logbook` runtime validation on supported HA versions.
-- [ ] Add a health/status sensor or diagnostic endpoint for ingestion backlog,
+- [x] Add a health/status sensor or diagnostic endpoint for ingestion backlog,
       last flush and ClickHouse latency.
 - [ ] Add retention and disk-usage guidance based on real data.
 

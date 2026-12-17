@@ -345,6 +345,29 @@ On startup `ensure_schema()`:
 Take a ClickHouse snapshot/backup before upgrading HA/backend across schema
 versions; no manual SQL upgrade steps are needed.
 
+### 9.2 Diagnostics and metadata cache
+
+The administrator websocket command (works in overlay, shim and parallel mode):
+
+```json
+{"id": 1, "type": "recorder_clickhouse/status"}
+```
+
+The response contains `schema_version`/`schema_target_version`, `ingestor`
+(`backlog`, `flush_count`, `failed_flushes`, `last_flush_ts`,
+`last_flush_seconds`, `last_flush_rows`, `total_flushed`, `dropped_rows`,
+`last_error`), `cache` (`statistics_meta`: `entries/hits/misses/evictions`),
+`clickhouse` (`ok`, `latency_ms`), `tables` (`rows/bytes/parts` from
+`system.parts`), `settings` and `async_insert`. Passwords and secrets are never
+returned; pass `"include_tables": false` or `"probe": false` to skip those
+checks.
+
+`statistics_meta` is cached in a thread-safe 8192-entry LRU attached to the
+storage object: `get_from_cache_threadsafe` is memory-only (event-loop safe),
+misses and `load_meta`/`get_metadata` fill the cache from executors, and the
+ingest flush, `import_statistics`, unit changes, rename/delete and backfill
+update or invalidate entries.
+
 ## 10. Troubleshooting
 
 | Symptom | Cause / fix |

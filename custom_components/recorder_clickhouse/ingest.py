@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections import deque
 from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
@@ -61,6 +62,7 @@ class BatchIngestor:
         entity_filter: Callable[[str], bool] | None = None,
         exclude_event_types: set[str] | None = None,
         on_states_flushed: Callable[[datetime], None] | None = None,
+        on_meta_flushed: Callable[[list[StatisticsMetaRow]], None] | None = None,
     ) -> None:
         self._hass = hass
         self._storage = storage
@@ -69,6 +71,7 @@ class BatchIngestor:
         self._entity_filter = entity_filter
         self._exclude_event_types = exclude_event_types or set()
         self._on_states_flushed = on_states_flushed
+        self._on_meta_flushed = on_meta_flushed
 
         self._states: deque[StateRow] = deque()
         self._events: deque[EventRow] = deque()
@@ -87,6 +90,23 @@ class BatchIngestor:
         self.enabled = True
         self._consecutive_failures = 0
         self._dropped_rows = 0
+        # Observability counters exposed through BatchIngestor.status().
+        self._flush_count = 0
+        self._failed_flushes = 0
+        self._last_flush_ts: datetime | None = None
+        self._last_flush_seconds: float | None = None
+        self._last_flush_rows: dict[str, int] = {
+            "states": 0,
+            "events": 0,
+            "statistics_meta": 0,
+        }
+        self._total_flushed: dict[str, int] = {
+            "states": 0,
+            "events": 0,
+            "statistics_meta": 0,
+        }
+        self._last_error: str | None = None
+        self._last_error_ts: datetime | None = None
 
     # -- lifecycle ------------------------------------------------------------
     def async_start(self) -> None:
@@ -126,6 +146,30 @@ class BatchIngestor:
     @property
     def dropped_rows(self) -> int:
         return self._dropped_rows
+
+    def status(self) -> dict[str, Any]:
+        """Return JSON-friendly ingestion/flush diagnostics."""
+        return {
+            "enabled": self.enabled,
+            "backlog": self.backlog,
+            "backlog_states": len(self._states),
+            "backlog_events": len(self._events),
+            "backlog_statistics_meta": len(self._meta),
+            "dropped_rows": self._dropped_rows,
+            "consecutive_failures": self._consecutive_failures,
+            "flush_count": self._flush_count,
+            "failed_flushes": self._failed_flushes,
+            "last_flush_ts": (
+                self._last_flush_ts.isoformat() if self._last_flush_ts is not None else None
+            ),
+            "last_flush_seconds": self._last_flush_seconds,
+            "last_flush_rows": dict(self._last_flush_rows),
+            "total_flushed": dict(self._total_flushed),
+            "last_error": self._last_error,
+            "last_error_ts": (
+                self._last_error_ts.isoformat() if self._last_error_ts is not None else None
+            ),
+        }
 
     # -- event handling -------------------------------------------------------
     @callback
@@ -260,6 +304,7 @@ class BatchIngestor:
             if not (self._states or self._events or self._meta):
                 return
 
+            flush_started = time.monotonic()
             self._enforce_backpressure()
             states = list(self._states)
             events = list(self._events)
@@ -296,7 +341,7 @@ class BatchIngestor:
                             [row.as_tuple() for row in meta],
                         )
                     )
-            except Exception:
+            except Exception as err:
                 # Put the batch back at the head of the buffers so the next
                 # flush retries it instead of losing the data.
                 self._states.extendleft(reversed(states))
@@ -304,6 +349,9 @@ class BatchIngestor:
                 for row in meta:
                     self._meta.setdefault(row.statistic_id, row)
                 self._consecutive_failures += 1
+                self._failed_flushes += 1
+                self._last_error = f"{type(err).__name__}: {err}"[:300]
+                self._last_error_ts = datetime.now(UTC)
                 _LOGGER.error(
                     "ClickHouse batch failed (%s states, %s events), re-queued",
                     len(states),
@@ -318,11 +366,26 @@ class BatchIngestor:
                     )
                 raise
             self._consecutive_failures = 0
+            self._flush_count += 1
+            self._last_flush_ts = datetime.now(UTC)
+            self._last_flush_seconds = round(time.monotonic() - flush_started, 4)
+            self._last_flush_rows = {
+                "states": len(states),
+                "events": len(events),
+                "statistics_meta": len(meta),
+            }
+            for key, value in self._last_flush_rows.items():
+                self._total_flushed[key] += value
             if states and self._on_states_flushed is not None:
                 try:
                     self._on_states_flushed(min(row.last_updated_ts for row in states))
                 except Exception:  # noqa: BLE001 - metadata hook must not break flush
                     _LOGGER.debug("on_states_flushed callback failed", exc_info=True)
+            if meta and self._on_meta_flushed is not None:
+                try:
+                    self._on_meta_flushed(meta)
+                except Exception:  # noqa: BLE001 - metadata hook must not break flush
+                    _LOGGER.debug("on_meta_flushed callback failed", exc_info=True)
             _LOGGER.debug(
                 "Flushed %s states, %s events, %s statistics_meta rows",
                 len(states),

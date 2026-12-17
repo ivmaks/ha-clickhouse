@@ -28,6 +28,7 @@ from zlib import crc32
 
 from .access import get_storage
 from .const import MIN_STATISTICS_SAMPLES
+from .meta_cache import get_meta_cache
 from .rows import (
     STATISTICS_IMPORT_COLUMNS,
     STATISTICS_META_COLUMNS,
@@ -122,19 +123,7 @@ def _meta_columns() -> str:
     )
 
 
-def load_meta(
-    storage: Any, statistic_ids: Iterable[str] | None = None
-) -> dict[str, StatisticsMetaRow]:
-    """Load statistics metadata (ReplacingMergeTree FINAL -> one row per id)."""
-    where = ""
-    parameters: dict[str, Any] | None = None
-    if statistic_ids is not None:
-        where = "WHERE statistic_id IN {ids:Array(String)}"
-        parameters = {"ids": list(statistic_ids)}
-    rows = storage.query(
-        f"SELECT {_meta_columns()} FROM {storage.config.statistics_meta_table} FINAL {where}",
-        parameters=parameters,
-    )
+def _parse_meta_rows(rows: Iterable[tuple[Any, ...]]) -> dict[str, StatisticsMetaRow]:
     meta: dict[str, StatisticsMetaRow] = {}
     for (
         statistic_id,
@@ -159,6 +148,67 @@ def load_meta(
             updated_ts=ensure_utc(updated_ts),
         )
     return meta
+
+
+def load_meta(
+    storage: Any, statistic_ids: Iterable[str] | None = None
+) -> dict[str, StatisticsMetaRow]:
+    """Load statistics metadata through the thread-safe cache.
+
+    Every miss is fetched from ClickHouse and stored; a full load replaces the
+    cache so deleted rows cannot linger. Callers on the event loop use
+    :func:`cached_metadata` instead (memory only, never touches ClickHouse).
+    """
+    cache = get_meta_cache(storage)
+    if statistic_ids is not None:
+        ids = list(dict.fromkeys(statistic_ids))
+        if not ids:
+            return {}
+        cached = cache.get_many(ids)
+        missing = [statistic_id for statistic_id in ids if statistic_id not in cached]
+        if not missing:
+            return cached
+        rows = storage.query(
+            f"SELECT {_meta_columns()} FROM {storage.config.statistics_meta_table} FINAL "
+            "WHERE statistic_id IN {ids:Array(String)}",
+            parameters={"ids": missing},
+        )
+        fetched = _parse_meta_rows(rows)
+        if fetched:
+            cache.put_many(fetched)
+        return {**cached, **fetched}
+    rows = storage.query(
+        f"SELECT {_meta_columns()} FROM {storage.config.statistics_meta_table} FINAL"
+    )
+    meta = _parse_meta_rows(rows)
+    cache.replace_all(meta)
+    return meta
+
+
+def cache_meta_rows(storage: Any, rows: Iterable[StatisticsMetaRow]) -> None:
+    """Update the cache after a successful metadata write."""
+    mapping = {row.statistic_id: row for row in rows}
+    if mapping:
+        get_meta_cache(storage).put_many(mapping)
+
+
+def invalidate_metadata_cache(storage: Any, statistic_ids: Iterable[str] | None = None) -> None:
+    """Drop cached metadata entries after a rename/delete."""
+    try:
+        get_meta_cache(storage).clear(None if statistic_ids is None else list(statistic_ids))
+    except Exception:  # noqa: BLE001 - cache invalidation must not break writes
+        _LOGGER.debug("Failed to invalidate statistics metadata cache", exc_info=True)
+
+
+def cached_metadata(
+    storage: Any, statistic_ids: Iterable[str]
+) -> dict[str, tuple[int, dict[str, Any]]]:
+    """Return HA-shaped metadata from the in-memory cache only (no I/O)."""
+    rows = get_meta_cache(storage).get_many(statistic_ids)
+    return {
+        statistic_id: (statistics_meta_id(statistic_id), row.as_ha_metadata())
+        for statistic_id, row in rows.items()
+    }
 
 
 def _default_meta(statistic_id: str) -> StatisticsMetaRow:
@@ -853,6 +903,7 @@ def _upsert_meta(storage: Any, meta: StatisticsMetaRow) -> None:
         STATISTICS_META_COLUMNS,
         [meta.as_tuple()],
     )
+    cache_meta_rows(storage, (meta,))
 
 
 def import_statistics(
@@ -1071,6 +1122,7 @@ def _rename_statistic(storage: Any, old_id: str, new_id: str) -> None:
         parameters={"old_id": old_id},
         settings={"mutations_sync": 1},
     )
+    invalidate_metadata_cache(storage, [old_id])
 
 
 def clear_statistics(instance: Any, statistic_ids: list[str]) -> None:
@@ -1128,6 +1180,7 @@ def delete_statistics_range(
             parameters={"ids": ids},
             settings={"mutations_sync": 1},
         )
+        invalidate_metadata_cache(storage, ids)
 
 
 # ---------------------------------------------------------------------------
@@ -1189,6 +1242,7 @@ def backfill_statistics_meta(hass: Any) -> None:
         GROUP BY entity_id
         """
     )
+    invalidate_metadata_cache(storage)
     _LOGGER.debug("statistics_meta backfill finished")
 
 
@@ -1197,16 +1251,19 @@ __all__ = [
     "async_add_external_statistics",
     "async_import_statistics",
     "backfill_statistics_meta",
+    "cache_meta_rows",
     "change_statistics_unit",
     "clear_statistics",
     "compile_missing_statistics",
     "compile_statistics",
+    "cached_metadata",
     "delete_statistics_range",
     "get_last_short_term_statistics",
     "get_last_statistics",
     "get_metadata",
     "get_metadata_with_session",
     "import_statistics",
+    "invalidate_metadata_cache",
     "list_statistic_ids",
     "load_meta",
     "statistic_during_period",

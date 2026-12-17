@@ -347,6 +347,28 @@ SELECT max(version) FROM ha.schema_version;
 Перед обновлением HA/бэкенда между версиями схемы сделайте снапшот/бэкап
 ClickHouse; отдельные SQL-команды для апгрейда запускать не нужно.
 
+### 9.2 Диагностика и кэш метаданных
+
+Административная websocket-команда статуса (работает в overlay, shim и parallel):
+
+```json
+{"id": 1, "type": "recorder_clickhouse/status"}
+```
+
+Ответ содержит: `schema_version`/`schema_target_version`, `ingestor` (`backlog`,
+`flush_count`, `failed_flushes`, `last_flush_ts`, `last_flush_seconds`,
+`last_flush_rows`, `total_flushed`, `dropped_rows`, `last_error`), `cache`
+(`statistics_meta`: `entries/hits/misses/evictions`), `clickhouse` (`ok`,
+`latency_ms`), `tables` (`rows/bytes/parts` по `system.parts`), `settings` и
+`async_insert`. Пароли и секреты не выводятся; можно передать
+`"include_tables": false` или `"probe": false`.
+
+`statistics_meta` кэшируется thread-safe LRU (8192 записей) на объекте storage:
+`get_from_cache_threadsafe` читает только память (безопасно для event loop),
+промахи и `load_meta`/`get_metadata` заполняют кэш из executor, а ingest-flow,
+`import_statistics`, смена единиц, rename/delete и backfill обновляют или
+сбрасывают записи.
+
 ## 10. Troubleshooting
 
 | Симптом | Причина / решение |

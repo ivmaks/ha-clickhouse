@@ -67,6 +67,17 @@ flowchart LR
 See [`docs/en/install-live.md`](docs/en/install-live.md)
 (Russian: [`docs/ru/install-live.md`](docs/ru/install-live.md)).
 
+## Health and diagnostics
+
+The administrator websocket command `recorder_clickhouse/status` returns JSON
+with schema version, ingestor backlog/flush counters (`flush_count`,
+`failed_flushes`, `last_flush_ts`, `last_flush_seconds`, `last_flush_rows`,
+`total_flushed`, `dropped_rows`, `last_error`), metadata LRU cache counters,
+ClickHouse probe latency and table sizes (`rows/bytes/parts`), without secrets.
+The `statistics_meta` cache is filled by executor paths and kept coherent by
+writers, so `get_from_cache_threadsafe` never touches ClickHouse on the event
+loop. See [`docs/en/install-live.md`](docs/en/install-live.md) §9.2.
+
 ## Tests
 
 ```bash

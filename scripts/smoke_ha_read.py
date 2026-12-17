@@ -328,6 +328,7 @@ async def run(args: argparse.Namespace) -> int:
             await check_history_stream(ws, started)
             await check_logbook(ws, started)
             await check_recorder_info(ws)
+            await check_status(ws)
             await check_statistics_meta(ws)
 
             if args.fill_statistics:
@@ -490,6 +491,37 @@ async def check_recorder_info(ws: WebSocket) -> None:
         and isinstance(info.get("backlog"), int)
         and info.get("migration_in_progress") is False,
         json.dumps(info),
+    )
+
+
+async def check_status(ws: WebSocket) -> None:
+    """Validate the recorder_clickhouse/status diagnostic endpoint."""
+    status = await ws.call({"type": "recorder_clickhouse/status"})
+    ingestor = status.get("ingestor", {}) if isinstance(status, dict) else {}
+    check(
+        "recorder_clickhouse_status",
+        isinstance(status, dict)
+        and status.get("backend") == "clickhouse"
+        and status.get("available") is True
+        and status.get("schema_version") == status.get("schema_target_version")
+        and status.get("clickhouse", {}).get("ok") is True
+        and bool(status.get("tables"))
+        and ingestor.get("flush_count", 0) >= 1
+        and isinstance(ingestor.get("backlog"), int)
+        and ingestor.get("backlog", -1) >= 0
+        and isinstance(status.get("cache", {}).get("statistics_meta"), dict),
+        json.dumps(
+            {
+                "schema": status.get("schema_version"),
+                "flush_count": ingestor.get("flush_count"),
+                "backlog": ingestor.get("backlog"),
+                "tables": len(status.get("tables", {})),
+            }
+        ),
+    )
+    check(
+        "recorder_clickhouse_status_no_secrets",
+        "password" not in json.dumps(status).lower() and "secret" not in json.dumps(status).lower(),
     )
 
 

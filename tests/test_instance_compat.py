@@ -8,11 +8,14 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
-from custom_components.recorder_clickhouse.const import RecorderConfig
+from custom_components.recorder_clickhouse import statistics_api
+from custom_components.recorder_clickhouse.const import DATA_STORAGE, RecorderConfig
 from custom_components.recorder_clickhouse.instance import (
     ClickHouseRecorder,
     _StatesManager,
+    _StatisticsMetaManager,
 )
+from custom_components.recorder_clickhouse.rows import StatisticsMetaRow
 
 
 def recorder(**kwargs) -> ClickHouseRecorder:
@@ -116,6 +119,146 @@ class TestExecutorJob(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(seen, [42])
         finally:
             instance._pool.shutdown()
+
+
+class FakeMetaStorage:
+    def __init__(self, rows: list[tuple[object, ...]]) -> None:
+        self.rows = rows
+        self.queries = 0
+        self.inserted: list[tuple[str, tuple[str, ...], list[tuple[object, ...]]]] = []
+        self.config = SimpleNamespace(
+            statistics_meta_table="ha.statistics_meta",
+            statistics_import_table="ha.statistics_import",
+        )
+
+    def query(self, sql: str, parameters=None, settings=None):
+        self.queries += 1
+        ids = parameters["ids"] if parameters and "ids" in parameters else None
+        return [row for row in self.rows if ids is None or row[0] in ids]
+
+    def insert(self, table, columns, rows) -> None:
+        self.inserted.append((table, tuple(columns), list(rows)))
+
+
+class TestStatisticsMetaManager(unittest.TestCase):
+    def setUp(self) -> None:
+        now = datetime(2026, 12, 17, 10, 0, tzinfo=UTC)
+        self.rows = [
+            (
+                "sensor.a",
+                "recorder",
+                "kWh",
+                "energy",
+                False,
+                True,
+                0,
+                "Energy",
+                now,
+            ),
+            (
+                "sensor.b",
+                "recorder",
+                "°C",
+                "temperature",
+                True,
+                False,
+                1,
+                "Temp",
+                now,
+            ),
+        ]
+        self.storage = FakeMetaStorage(self.rows)
+        self.hass = SimpleNamespace(data={DATA_STORAGE: self.storage})
+        self.recorder = SimpleNamespace(hass=self.hass, storage=self.storage)
+        self.manager = _StatisticsMetaManager(self.recorder)
+
+    def test_cache_is_threadsafe_memory_only_and_populated_on_load(self) -> None:
+        self.assertEqual(self.manager.get_from_cache_threadsafe({"sensor.a"}), {})
+        self.assertEqual(self.storage.queries, 0)
+
+        loaded = self.manager.get_many(None, statistic_ids={"sensor.a"})
+        self.assertEqual(self.storage.queries, 1)
+        self.assertEqual(set(loaded), {"sensor.a"})
+        metadata_id, meta = loaded["sensor.a"]
+        self.assertEqual(metadata_id, statistics_api.statistics_meta_id("sensor.a"))
+        self.assertEqual(meta["unit_of_measurement"], "kWh")
+        self.assertTrue(meta["has_sum"])
+
+        cached = self.manager.get_from_cache_threadsafe({"sensor.a"})
+        self.assertEqual(cached, loaded)
+        self.assertEqual(self.storage.queries, 1)
+
+        # get_metadata served from the cache without a ClickHouse query
+        self.assertEqual(
+            statistics_api.get_metadata(self.hass, statistic_ids={"sensor.a"}),
+            loaded,
+        )
+        self.assertEqual(self.storage.queries, 1)
+
+    def test_refresh_loads_all_and_filters(self) -> None:
+        self.assertEqual(self.manager.refresh(), 2)
+        self.assertEqual(
+            set(self.manager.get_from_cache_threadsafe({"sensor.a", "sensor.b"})),
+            {"sensor.a", "sensor.b"},
+        )
+        self.assertEqual(set(self.manager.get_many(None, None, "sum")), {"sensor.a"})
+        self.assertEqual(set(self.manager.get_many(None, {"sensor.b"})), {"sensor.b"})
+        self.assertEqual(
+            set(self.manager.get_many(None, statistic_source="recorder")),
+            {"sensor.a", "sensor.b"},
+        )
+        self.assertEqual(self.manager.get(None, "sensor.a")[1]["name"], "Energy")
+
+    def test_reset_and_resize(self) -> None:
+        self.manager.refresh()
+        self.manager.reset()
+        self.assertEqual(self.manager.get_from_cache_threadsafe({"sensor.a"}), {})
+        self.manager.adjust_lru_size(1)
+        self.assertEqual(
+            stats_snapshot(self.storage)["max_size"],
+            1,
+        )
+        self.manager.load(None)
+        self.assertEqual(
+            set(self.manager.get_from_cache_threadsafe({"sensor.a", "sensor.b"})),
+            {"sensor.b"},
+        )
+
+    def test_meta_writes_update_and_invalidate_cache(self) -> None:
+        statistics_api.import_statistics(
+            self.hass,
+            {
+                "statistic_id": "sensor.new",
+                "source": "recorder",
+                "unit_of_measurement": "W",
+                "has_mean": True,
+                "has_sum": False,
+                "name": "New",
+            },
+            [],
+        )
+        cached = self.manager.get_from_cache_threadsafe({"sensor.new"})
+        self.assertIn("sensor.new", cached)
+        self.assertEqual(cached["sensor.new"][1]["unit_of_measurement"], "W")
+
+        statistics_api.cache_meta_rows(
+            self.storage,
+            [StatisticsMetaRow(statistic_id="sensor.a", unit_of_measurement="MWh")],
+        )
+        self.assertEqual(
+            self.manager.get_from_cache_threadsafe({"sensor.a"})["sensor.a"][1][
+                "unit_of_measurement"
+            ],
+            "MWh",
+        )
+        statistics_api.invalidate_metadata_cache(self.storage, ["sensor.a"])
+        self.assertEqual(self.manager.get_from_cache_threadsafe({"sensor.a"}), {})
+
+
+def stats_snapshot(storage):
+    from custom_components.recorder_clickhouse.meta_cache import get_meta_cache
+
+    return get_meta_cache(storage).snapshot()
 
 
 if __name__ == "__main__":
