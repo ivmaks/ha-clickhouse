@@ -48,13 +48,14 @@ if [ "${ch_ready}" -ne 1 ]; then
   exit 1
 fi
 
-# mysqladmin ping can succeed against the temporary init server; wait for a
-# real query through the socket (the same way the seed below connects).
+# The official image's client default socket path does not always match the
+# server socket (and the init server has networking disabled), so probe over
+# TCP: it succeeds only once the final server listens on 3306.
 mysql_ready=0
 for _ in $(seq 1 120); do
-  if podman exec "${MYSQL_NAME}" mysql -uroot -p"${MYSQL_PASSWORD}" \
-      -D homeassistant --silent --skip-column-names \
-      -e "SELECT 1" >/dev/null 2>&1; then
+  if podman exec "${MYSQL_NAME}" mysql -h 127.0.0.1 -P 3306 --protocol=TCP \
+      -uroot -p"${MYSQL_PASSWORD}" -D homeassistant \
+      --silent --skip-column-names -e "SELECT 1" >/dev/null 2>&1; then
     mysql_ready=1
     break
   fi
@@ -62,11 +63,14 @@ for _ in $(seq 1 120); do
 done
 if [ "${mysql_ready}" -ne 1 ]; then
   echo "MySQL did not start" >&2
+  podman exec "${MYSQL_NAME}" mysql -h 127.0.0.1 -P 3306 --protocol=TCP \
+    -uroot -p"${MYSQL_PASSWORD}" -D homeassistant -e "SELECT 1" >&2 || true
   podman logs "${MYSQL_NAME}" 2>&1 | tail -60 >&2
   exit 1
 fi
 
-podman exec -i "${MYSQL_NAME}" mysql -uroot -p"${MYSQL_PASSWORD}" homeassistant <<'SQL'
+podman exec -i "${MYSQL_NAME}" mysql -h 127.0.0.1 -P 3306 --protocol=TCP \
+  -uroot -p"${MYSQL_PASSWORD}" homeassistant <<'SQL'
 CREATE TABLE states_meta (
   metadata_id BIGINT NOT NULL AUTO_INCREMENT,
   entity_id VARCHAR(255) NOT NULL,
