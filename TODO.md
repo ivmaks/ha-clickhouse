@@ -23,7 +23,7 @@ Roadmap to a public release. Items are ordered by priority; P0 blocks release.
       `continue-on-error` from the ClickHouse test.
 - [ ] Add real HA smoke tests for supported versions (at least 2026.11.2 and
       2026.12.0) with overlay and shim.
-- [ ] Test Python 3.13 and 3.14 in CI.
+- [x] Test Python 3.13 and 3.14 in CI.
 - [x] Enforce the full Ruff rule set from `pyproject.toml`, not only `F,E9`.
 - [x] Add `ruff format --check` or an equivalent formatting gate.
 
@@ -50,7 +50,7 @@ Roadmap to a public release. Items are ordered by priority; P0 blocks release.
 - [x] Document the remaining `system.processes` / `SHOW PROCESSLIST` exposure.
 - [x] Add a migration checklist for a dedicated read-only MySQL user, password
       rotation and grant cleanup.
-- [ ] Document `SHOW COLUMNS ON ha.*`, `SELECT ON system.*`, `ALL ON ha.*`.
+- [x] Document `SHOW COLUMNS ON ha.*`, `SELECT ON system.*`, `ALL ON ha.*`.
 - [ ] Review whether `system.query_log` access should be restricted for the
       `ha` user.
 
@@ -64,7 +64,7 @@ Roadmap to a public release. Items are ordered by priority; P0 blocks release.
 - [x] Update GitHub owner/login to `ivmaks`.
 - [ ] Add a compatibility matrix (HA versions × install variants × CH versions).
 - [ ] Add a “known issues” section for HA 2026.12 private API changes.
-- [ ] Clarify that backup locking is a no-op with ClickHouse.
+- [x] Clarify that backup locking is a no-op with ClickHouse.
 - [ ] Add an explicit non-affiliation / unsupported disclaimer.
 
 ## P1 — quality and operations
@@ -82,11 +82,11 @@ Roadmap to a public release. Items are ordered by priority; P0 blocks release.
       cache miss.
 - [ ] Audit every `statistics_meta_manager` call for event-loop safety.
 - [x] Add schema versioning and forward migrations for `schema.sql`.
-- [ ] Add tests for `get_significant_states_serialized` output shape against HA.
+- [x] Add tests for `get_significant_states_serialized` output shape against HA.
 - [ ] Add tests for `_StatisticsMetaManager` and the 2026.12 adapters.
 - [ ] Add tests for overlay and shim installation on a real HA container.
 - [ ] Add backup/restore and TTL/downsampling integration tests.
-- [ ] Add `logbook` runtime validation on supported HA versions.
+- [x] Add `logbook` runtime validation on supported HA versions.
 - [ ] Add a health/status sensor or diagnostic endpoint for ingestion backlog,
       last flush and ClickHouse latency.
 - [ ] Add retention and disk-usage guidance based on real data.
@@ -130,9 +130,9 @@ Roadmap to a public release. Items are ordered by priority; P0 blocks release.
 A release is public-ready when:
 
 - [ ] `hassfest`, HACS validation, unit tests and real-HA smoke tests are green.
-- [ ] A fresh HA 2026.12 install works through the documented path.
-- [ ] Migration can be safely interrupted and resumed without duplicates.
-- [ ] All required ClickHouse/MySQL grants are documented and least-privilege.
-- [ ] Public history and repository metadata use `ivmaks` only.
-- [ ] `CHANGELOG.md` has an `Unreleased` or release section matching the tag.
+- [x] A fresh HA 2026.12 install works through the documented path.
+- [x] Migration can be safely interrupted and resumed without duplicates.
+- [x] All required ClickHouse/MySQL grants are documented and least-privilege.
+- [x] Public history and repository metadata use `ivmaks` only.
+- [x] `CHANGELOG.md` has an `Unreleased` or release section matching the tag.
 - [ ] Reverse migration exists for every source with a supported forward migration.
