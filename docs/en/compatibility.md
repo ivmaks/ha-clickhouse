@@ -8,13 +8,24 @@ HA releases it was tested against.
 
 | HA series | Status | Verified |
 |---|---|---|
-| 2026.11.x | supported | live read-path smoke, patches and unit tests on 2026.11.2; private APIs unchanged in 2026.11.3 |
-| 2026.12.x | supported | full startup and live read-path smoke on 2026.12.2 (official image, Python 3.14.10) |
+| 2026.11.x | supported | overlay + shim live read-path smoke, patches and unit tests on 2026.11.2; private APIs unchanged in 2026.11.3 |
+| 2026.12.x | supported | overlay + shim live read-path smoke on 2026.12.0 and 2026.12.2 (official images, Python 3.14.10) |
 | < 2026.11 | not supported | untested, private APIs differ |
 
 Official HA images are the reference environment. HA 2026.12.x requires
 Python 3.14.2 or newer, so `pip install homeassistant==2026.12.2` in an older
 interpreter fails by design.
+
+## Install variants
+
+| Variant | How it is installed | HA 2026.11.2 | HA 2026.12.0 | HA 2026.12.2 |
+|---|---|---|---|---|
+| Overlay (HACS/manual backend + `overlay/recorder`) | `custom_components/recorder_clickhouse` + manually copied `custom_components/recorder` | ✅ live smoke | ✅ live smoke | ✅ live smoke |
+| Shim (`scripts/install.py --apply`) | Patches stock `homeassistant/components/recorder/__init__.py`; requires `clickhouse-connect` in the HA environment | ✅ live smoke | ✅ live smoke | ✅ live smoke |
+
+Both variants are checked by `./scripts/run_ha_smoke.sh` (set
+`SMOKE_MODE=shim` for the shim path). HACS installs the backend only; the
+`recorder` overlay is copied manually (`docs/en/install-live.md` §3).
 
 ## ClickHouse, Python and driver
 
@@ -69,7 +80,7 @@ HA's own `2026.12.2` patches.
 | Import and patch of recorder/history/statistics/logbook | `scripts/check_ha_compat.py` inside the official image |
 | Unit tests on the HA interpreter and Python 3.13/3.14/3.15 | `python -m unittest discover -s tests -t .`, CI matrix |
 | Full HA startup, schema creation, state ingest | container with `custom_components/` mounted |
-| Live read path: `history/history_during_period`, `history/stream`, `logbook/get_events`, `logbook/get_action_calls`, `recorder/list_statistic_ids`, `recorder/statistics_during_period` (5minute/hour), `recorder/info`, `recorder/database_usage` | `./scripts/run_ha_smoke.sh` inside an official HA image |
+| Live read path: `history/history_during_period`, `history/stream`, `logbook/get_events`, `logbook/get_action_calls`, `recorder/list_statistic_ids`, `recorder/statistics_during_period` (5minute/hour), `recorder/info`, `recorder/database_usage`, `recorder_clickhouse/status` | `./scripts/run_ha_smoke.sh` (overlay) / `SMOKE_MODE=shim` inside an official HA image |
 | ClickHouse DDL, MVs, history, statistics | `./scripts/run_integration_test.sh` |
 
 Run the API probe against any supported image:
@@ -84,9 +95,10 @@ podman run --rm --network host -e PYTHONPATH=/src \
 ## Live read-path smoke test
 
 `scripts/run_ha_smoke.sh` starts ClickHouse and an official Home Assistant image
-with the overlay mounted, drives test entities (`input_boolean`, `input_number`,
-template sensor), waits for the ClickHouse flush and then queries the websocket
-APIs a real frontend uses. `logbook/get_events` and `logbook/get_action_calls`
+(in overlay mode by default, `SMOKE_MODE=shim` for the shim installer), drives
+test entities (`input_boolean`, `input_number`, template sensor), waits for the
+ClickHouse flush and then queries the websocket APIs a real frontend uses.
+It also checks `recorder_clickhouse/status` (admin diagnostics). `logbook/get_events` and `logbook/get_action_calls`
 are verified live, as are the streaming History path and the 2026.12
 `recorder/database_usage` command (skipped on older HA).
 
@@ -94,3 +106,5 @@ are verified live, as are the streaming History path and the 2026.12
 ./scripts/run_ha_smoke.sh
 HA_IMAGE=ghcr.io/home-assistant/home-assistant:2026.11.2 ./scripts/run_ha_smoke.sh
 ```
+
+Known issues and HA 2026.12 API notes: [`known-issues.md`](known-issues.md).

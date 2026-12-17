@@ -133,7 +133,8 @@ python scripts/install.py --uninstall --apply
 Shim добавляет 2 строки в `homeassistant/components/recorder/__init__.py`,
 делает бэкап файла и переживает только до обновления HA (потом повторить).
 В shim-режиме `clickhouse-connect` не ставится автоматически — установите его
-в venv/контейнер HA заранее:
+в venv/контейнер HA заранее (CI shim smoke делает
+`pip install clickhouse-connect==1.14.0` перед применением):
 
 ```bash
 python -m pip install clickhouse-connect==1.14.0
@@ -362,6 +363,10 @@ python3 scripts/export_clickhouse_sqlite.py \
 
 * Бэкап CH: снапшот тома `clickhouse/data` или `BACKUP TABLE ha.states TO Disk(...)`.
 * Штатный бэкап HA **не включает** ClickHouse — добавьте отдельный шаг.
+  Backup-интеграция HA вызывает `recorder.lock_database()`/`unlock_database()`;
+  в ClickHouse это намеренные no-op (монопольная блокировка не нужна, снапшот
+  они не создают). Восстанавливайте том/снапшот ClickHouse при остановленном
+  HA, затем запускайте HA или используйте обратный экспорт (§8).
 * Прореживание: raw 30 дней → `states_5m`, дальше TTL 5 лет; job раз в 6 часов.
   При первом старте после миграции старые raw-партиции будут прорежены и
   удалены: полная сырая история в `states` не сохраняется, история старше

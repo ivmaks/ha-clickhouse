@@ -11,6 +11,7 @@ CH_PORT="${CH_PORT:-18123}"
 HA_PORT="${HA_PORT:-18125}"
 CH_NAME="${CH_NAME:-ha-clickhouse-smoke-ch}"
 HA_NAME="${HA_NAME:-ha-clickhouse-smoke-ha}"
+MODE="${SMOKE_MODE:-overlay}"
 CFG="$(mktemp -d "${TMPDIR:-/tmp}/ha-ch-smoke.XXXXXX")"
 
 cleanup() {
@@ -20,6 +21,11 @@ cleanup() {
 trap cleanup EXIT
 
 podman rm -f "${HA_NAME}" "${CH_NAME}" >/dev/null 2>&1 || true
+
+if [ "${MODE}" != "overlay" ] && [ "${MODE}" != "shim" ]; then
+  echo "SMOKE_MODE must be overlay or shim, got: ${MODE}" >&2
+  exit 2
+fi
 
 cat > "${CFG}/configuration.yaml" <<EOF
 homeassistant:
@@ -84,12 +90,23 @@ done
 podman run --rm -v "${CFG}":/config --entrypoint bash "${HA_IMAGE}" \
   -c 'hass --script auth --config /config add smoke smoke-pass >/dev/null'
 
-podman run -d --name "${HA_NAME}" --network host -e TZ=UTC \
-  -v "${CFG}":/config \
-  -v "${ROOT}":/src:ro \
-  -v "${ROOT}/custom_components":/config/custom_components:ro \
-  -v "${ROOT}/overlay/recorder":/config/custom_components/recorder:ro \
-  "${HA_IMAGE}" >/dev/null
+if [ "${MODE}" = "shim" ]; then
+  # Patch the stock recorder inside the container before HA starts; no overlay
+  # custom component is mounted, proving the shim path works standalone.
+  podman run -d --name "${HA_NAME}" --network host -e TZ=UTC \
+    -v "${CFG}":/config \
+    -v "${ROOT}":/src:ro \
+    -v "${ROOT}/custom_components":/config/custom_components:ro \
+    --entrypoint bash "${HA_IMAGE}" \
+    -c 'python -m pip install -q clickhouse-connect==1.14.0 && python /src/scripts/install.py --apply && exec /init' >/dev/null
+else
+  podman run -d --name "${HA_NAME}" --network host -e TZ=UTC \
+    -v "${CFG}":/config \
+    -v "${ROOT}":/src:ro \
+    -v "${ROOT}/custom_components":/config/custom_components:ro \
+    -v "${ROOT}/overlay/recorder":/config/custom_components/recorder:ro \
+    "${HA_IMAGE}" >/dev/null
+fi
 
 ready=0
 for _ in $(seq 1 120); do

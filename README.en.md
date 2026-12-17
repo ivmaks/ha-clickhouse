@@ -5,12 +5,20 @@ SQLAlchemy storage, the 13-table normalized schema and the Python statistics
 worker with a columnar analytics design: `MergeTree`, `LowCardinality`, ZSTD,
 `AggregatingMergeTree` and materialized reads.
 
-Status: **experimental**. It overrides the core `recorder` integration and is
-not supported by Home Assistant. Read the limitations before using it.
+Status: **experimental**. This is an independent community project, not
+affiliated with, endorsed by, or supported by Home Assistant or Nabu Casa. It
+overrides the core `recorder` integration and uses private APIs that can change
+without notice. Read the limitations before using it.
 
 Supported Home Assistant: **2026.11.x and 2026.12.x**. The current release is
 `2026.12.0.2`: the first three components name the HA series, the fourth is the
-backend release. See [`docs/en/compatibility.md`](docs/en/compatibility.md).
+backend release. See [`docs/en/compatibility.md`](docs/en/compatibility.md) and
+[`docs/en/known-issues.md`](docs/en/known-issues.md).
+
+| Install variant | HA 2026.11.2 | HA 2026.12.0 | HA 2026.12.2 |
+|---|---|---|---|
+| Overlay (HACS/manual backend + `overlay/recorder`) | ✅ live smoke | ✅ live smoke | ✅ live smoke |
+| Shim (`scripts/install.py --apply`) | ✅ live smoke | ✅ live smoke | ✅ live smoke |
 
 Compatible with ClickHouse **25.8.33, 26.4, 26.5.7, 26.8.66.20 LTS, 26.10.3.7
 and 26.11.21.36** and Python **3.13, 3.14 and 3.15**
@@ -64,8 +72,12 @@ flowchart LR
 
 ## Installation
 
-See [`docs/en/install-live.md`](docs/en/install-live.md)
-(Russian: [`docs/ru/install-live.md`](docs/ru/install-live.md)).
+HACS installs the backend `custom_components/recorder_clickhouse`; copy
+`overlay/recorder/` to `<config>/custom_components/recorder/` manually (two-step
+install, see [`docs/en/install-live.md`](docs/en/install-live.md) §3;
+Russian: [`docs/ru/install-live.md`](docs/ru/install-live.md)). The `recorder`
+domain override cannot be installed by HACS because a repository can provide only
+one integration.
 
 ## Health and diagnostics
 
@@ -78,9 +90,15 @@ The `statistics_meta` cache is filled by executor paths and kept coherent by
 writers, so `get_from_cache_threadsafe` never touches ClickHouse on the event
 loop. See [`docs/en/install-live.md`](docs/en/install-live.md) §9.2.
 
+## Contributing and security
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`SECURITY.md`](SECURITY.md).
+
 ## Tests
 
 ```bash
+SMOKE_MODE=shim ./scripts/run_ha_smoke.sh   # shim install smoke
+
 python3 -m unittest discover -s tests -t .
 ./scripts/run_integration_test.sh   # ClickHouse 25.8 in Podman
 ./scripts/run_ha_smoke.sh          # live read-path smoke on official HA image

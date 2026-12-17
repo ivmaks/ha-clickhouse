@@ -2,9 +2,10 @@
 
 Tested with HA **2026.12.2 / 2026.12.0 / 2026.11.2** and ClickHouse **25.8 LTS
 / 26.4 / 26.5 / 26.8 LTS / 26.11** (deployed on 26.5.7.64). Both installation
-variants (overlay and shim) were verified on HA 2026.11.2 + ClickHouse
-25.8.33.6; HA 2026.12.x was verified separately. The backend needs
-`clickhouse-connect==1.14.0` (installed from `manifest.json`).
+variants (overlay and shim) are verified live on 2026.11.2, 2026.12.0 and
+2026.12.2. The backend needs `clickhouse-connect==1.14.0` (installed from
+`manifest.json`; in shim mode install it manually). See
+[`known-issues.md`](known-issues.md) for limitations.
 
 > This is an unofficial recorder backend. Take an HA snapshot and a backup of
 > the current recorder database first. Rollback is described in §8.
@@ -133,7 +134,8 @@ python scripts/install.py --uninstall --apply
 The shim appends two lines to
 `homeassistant/components/recorder/__init__.py`, creates a backup and must be
 reapplied after every HA upgrade. `clickhouse-connect` is not installed
-automatically in shim mode — install it into the HA venv/container first:
+automatically in shim mode — install it into the HA venv/container first (the
+CI shim smoke does `pip install clickhouse-connect==1.14.0` before applying):
 
 ```bash
 python -m pip install clickhouse-connect==1.14.0
@@ -359,7 +361,11 @@ from state deltas and circular means from `sin_state`/`cos_state`.
 
 * Back up CH: snapshot the `clickhouse/data` volume or
   `BACKUP TABLE ha.states TO Disk(...)`.
-* HA snapshots do **not** include ClickHouse — add a separate step.
+* HA snapshots do **not** include ClickHouse — add a separate step. The HA
+  backup integration calls `recorder.lock_database()`/`unlock_database()`;
+  with ClickHouse these are intentional no-ops (no exclusive lock is needed
+  and they do not create a snapshot). Restore a ClickHouse volume/snapshot
+  while HA is stopped, then start HA or run the reverse export (§8).
 * Downsampling: raw 30 days → `states_5m`; hard TTL 5 years; job every 6 hours.
   On the first start after migration, old raw partitions are downsampled and
   dropped: full raw history is not kept in `states`; history older than 30 days

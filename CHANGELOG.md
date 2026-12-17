@@ -11,6 +11,17 @@ for example `2026.12.0.1` targets the HA 2026.12 series. See
 
 ### Added
 
+* Live shim smoke coverage: `SMOKE_MODE=shim ./scripts/run_ha_smoke.sh` runs
+  the full read-path smoke without the overlay on 2026.11.2, 2026.12.0 and
+  2026.12.2; the CI `ha-smoke` matrix now covers overlay + shim × 3 HA versions.
+* HACS validation workflow (`hacs/action`, `category: integration`), verified
+  locally against the published repository; GitHub topics `hacs` and
+  `integration`.
+* Release-tail docs: `docs/{en,ru}/known-issues.md`, `CONTRIBUTING.md`,
+  `SECURITY.md`, issue/feature templates, PR template and
+  `docs/release-notes-template.md`; install-variant compatibility matrix.
+* Backup platform unit tests (`tests/test_backup.py`) for pre/post backup lock
+  hooks and explicit no-op backup-lock documentation.
 * HACS packaging: `custom_components/` now contains only the backend
   `recorder_clickhouse`; the `recorder` domain override moved to
   `overlay/recorder/` and is installed manually (documented two-step HACS
@@ -74,6 +85,9 @@ for example `2026.12.0.1` targets the HA 2026.12 series. See
 
 * Migration docs (RU/EN) now describe checkpoints/resume, overlap cutoff
   boundaries, `--rollup-only` and `SHOW GRANTS`/`REVOKE` cleanup verification.
+* README/docs updated for the new overlay location (`overlay/recorder/`),
+  two-step HACS install, compatibility/install-variant matrix, explicit
+  non-affiliation disclaimer and known issues.
 * CI enforces the full Ruff rule set from `pyproject.toml` and
   `ruff format --check`, runs the hassfest validation workflow and covers
   HA 2026.12.0 in the smoke matrix. The ClickHouse integration, live HA smoke
@@ -95,6 +109,11 @@ for example `2026.12.0.1` targets the HA 2026.12 series. See
 
 ### Fixed
 
+* `install._rebind()` now keeps strong references to replaced functions and
+  compares by identity: storing only `id(old)` allowed Python to recycle an id
+  for a newly defined function and rebind an unrelated attribute, which broke
+  shim mode when `logbook.helpers.async_determine_event_types` was loaded after
+  install.
 * `Recorder.async_add_executor_job` is a regular method returning a Future, as in
   stock HA; fixes `AttributeError: 'coroutine' object has no attribute
   'add_done_callback'` in `recorder/database_usage`.

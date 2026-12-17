@@ -61,6 +61,7 @@ jobs:
       fail-fast: false
       matrix:
         ha: ["2026.11.2", "2026.12.0", "2026.12.2"]
+        mode: ["overlay", "shim"]
     steps:
       - uses: actions/checkout@v4
       - name: Install Podman
@@ -68,6 +69,7 @@ jobs:
       - name: Live read-path smoke
         env:
           HA_IMAGE: ghcr.io/home-assistant/home-assistant:${{ matrix.ha }}
+          SMOKE_MODE: ${{ matrix.mode }}
         run: ./scripts/run_ha_smoke.sh
 
   migration:

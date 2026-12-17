@@ -1,0 +1,75 @@
+name: Bug report
+description: Report a reproducible problem with the ClickHouse recorder backend
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is an experimental community project, not affiliated with or supported by Home Assistant / Nabu Casa.
+        Do not paste secrets (`configuration.yaml`, passwords, tokens, full database URLs).
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version
+      placeholder: "2026.12.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: install_mode
+    attributes:
+      label: Install mode
+      options:
+        - Overlay (HACS backend + overlay/recorder)
+        - Overlay (manual copy)
+        - Shim (scripts/install.py --apply)
+    validations:
+      required: true
+  - type: input
+    id: clickhouse_version
+    attributes:
+      label: ClickHouse version
+      placeholder: "25.8.33.6"
+    validations:
+      required: true
+  - type: input
+    id: driver_version
+    attributes:
+      label: clickhouse-connect version
+      placeholder: "1.14.0"
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened?
+      description: Expected vs actual behavior, with timestamps if possible.
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: Diagnostics
+      description: |
+        Output of the admin websocket command `recorder_clickhouse/status`
+        (secrets are not included by that command), redact hosts/entity names if needed.
+      render: json
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: Redact secrets, tokens, coordinates, and personal data.
+      render: text
+  - type: textarea
+    id: smoke
+    attributes:
+      label: Smoke test result
+      description: |
+        `./scripts/run_ha_smoke.sh` (overlay) or `SMOKE_MODE=shim ./scripts/run_ha_smoke.sh` (shim)
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and docs/known-issues.
+          required: true
+        - label: I removed secrets and personal data from logs.
+          required: true

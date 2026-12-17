@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest a feature or migration/source improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What are you trying to do and what blocks you?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Keep in mind private Home Assistant APIs and support burden.
+  - type: dropdown
+    id: source
+    attributes:
+      label: Related area
+      options:
+        - Recorder / History / Logbook
+        - Statistics / Energy
+        - Migration (MySQL/SQLite/PostgreSQL)
+        - Reverse export / rollback
+        - HACS / packaging / docs
+        - Observability / operations

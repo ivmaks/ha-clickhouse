@@ -139,5 +139,29 @@ class TestInstall(unittest.TestCase):
                 builtins.__import__ = real_import  # type: ignore[assignment]
 
 
+class TestRebindIdentity(unittest.TestCase):
+    def test_rebind_requires_object_identity_not_recycled_id(self) -> None:
+        """A recycled id must not rebind an unrelated function (shim bug)."""
+        module = types.ModuleType("homeassistant.components.recorder._test_rebind")
+        old_func = lambda value: value  # noqa: E731
+        new_func = lambda value: value + 1  # noqa: E731
+        other_func = lambda value: value - 1  # noqa: E731
+        module.old_func = old_func
+        module.other_func = other_func
+        sys.modules[module.__name__] = module
+        try:
+            # Key equals id(other_func) but the stored old function is different,
+            # which is what happens if id() is reused after garbage collection.
+            mapping = {id(other_func): (old_func, new_func)}
+            install._rebind(mapping)
+            self.assertIs(module.other_func, other_func)
+            mapping = {id(old_func): (old_func, new_func)}
+            install._rebind(mapping)
+            self.assertIs(module.old_func, new_func)
+            self.assertIs(module.other_func, other_func)
+        finally:
+            sys.modules.pop(module.__name__, None)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -4,14 +4,19 @@
 работу с ClickHouse: без SQLAlchemy, без 13-табличной нормализованной схемы, без фонового
 воркера статистики.
 
+> **Экспериментальный community-проект.** Не связан с Home Assistant / Nabu Casa и не
+> поддерживается ими; переопределяет встроенный `recorder` и использует приватные API,
+> которые могут меняться без предупреждения. Сначала пробуйте на копии данных.
+
 Документы:
 
 * установка в живой HA — [`docs/ru/install-live.md`](docs/ru/install-live.md);
 * обоснование и сравнение с MySQL — [`docs/ru/clickhouse-vs-mysql.md`](docs/ru/clickhouse-vs-mysql.md);
 * parity статистики — [`docs/ru/statistics-parity.md`](docs/ru/statistics-parity.md);
-* совместимость с версиями HA и схема тегов — [`docs/ru/compatibility.md`](docs/ru/compatibility.md);
+* совместимость с версиями HA, варианты установки и схема тегов — [`docs/ru/compatibility.md`](docs/ru/compatibility.md);
+* известные проблемы и заметки по HA 2026.12 — [`docs/ru/known-issues.md`](docs/ru/known-issues.md);
 * публикация и шансы upstream — [`docs/ru/upstream-strategy.md`](docs/ru/upstream-strategy.md).
-* план до публичного релиза — [`TODO.md`](TODO.md).
+* план до публичного релиза — [`TODO.md`](TODO.md), [`CONTRIBUTING.md`](CONTRIBUTING.md), [`SECURITY.md`](SECURITY.md).
 
 Проверено на:
 
@@ -104,7 +109,8 @@ MV агрегируют **на каждый INSERT**: `minState/maxState/avgStat
 ## 4. Установка
 
 Пошаговая инструкция: [`docs/ru/install-live.md`](docs/ru/install-live.md)
-(English: [`docs/en/install-live.md`](docs/en/install-live.md)).
+(English: [`docs/en/install-live.md`](docs/en/install-live.md)). HACS ставит backend
+`recorder_clickhouse`; overlay `recorder` копируется из `overlay/recorder/` вручную (§3).
 
 ## 5. Изменения в manifest.json
 
@@ -146,16 +152,19 @@ MV агрегируют **на каждый INSERT**: `minState/maxState/avgStat
 2. **`sum` статистики** считается от первого бакета запрошенного окна (абсолютное значение
    смещено на константу, потому что значение счётчика до окна неизвестно). Energy использует
    разности — они точны.
-3. **`5minute`** статистика пересчитывается из `states` на лету (в пределах TTL). За пределами
-   TTL отдаётся часовая (5-минутный ряд доступен в пределах raw-истории).
-4. **Круговая средняя** (`StatisticMeanType.CIRCULAR`, направление ветра) не поддерживается:
-   MV считает арифметическое среднее.
+3. **`5minute`** статистика хранится в `statistics_5m` (AggregatingMergeTree, 5 лет): job
+   пересчитывает 5-минутные бакеты ступенчатой функции; сырые `states` старше 30 дней
+   сворачиваются в `states_5m` и удаляются.
+4. **Круговая средняя** (`state_class: measurement_angle`) поддержана: time-weighted
+   `sin_state`/`cos_state` в 5m/часовой/суточной статистике, `mean_type=2`, чтение через
+   `atan2`; проверено интеграционным тестом.
 5. **Смена единиц** обновляет метаданные, но не пересчитывает исторические
    `AggregateFunction`-состояния (для этого нужна полная реагрегация).
 6. **At-least-once запись**: ретрай после таймаута может продублировать строки. История
    схлопывает одинаковые `(state, lu)` через `lagInFrame`, статистика от этого почти не
    страдает (сэмпл учитывается дважды).
-7. **`last_reported_ts`** (sensor reporting) не хранится.
+7. **`last_reported_ts`** и `old_state_id` не хранятся; обратный экспорт в SQLite их не
+   восстанавливает (см. [`docs/ru/known-issues.md`](docs/ru/known-issues.md)).
 8. **`purge` с `apply_filter`** — no-op: include/exclude применяется на записи.
 9. Приватные API HA (`recorder.core`, `recorder.history`, `recorder.statistics`) не имеют
    гарантий стабильности — после апгрейда HA прогоняйте тесты (§9).
@@ -374,7 +383,7 @@ backfill), поэтому `get_from_cache_threadsafe` в event loop не ход�
 ## 9. Тесты
 
 ```bash
-# 118 unit-тестов, без Home Assistant и без ClickHouse
+# 123 unit-теста, без Home Assistant и без ClickHouse
 python3 -m unittest discover -s tests -t .
 
 # интеграционный тест: поднимает ClickHouse 25.8 + python:3.13-slim,
@@ -395,7 +404,8 @@ HA_IMAGE=ghcr.io/home-assistant/home-assistant:2026.11.2 ./scripts/run_ha_smoke.
 ./scripts/run_migration_sqlite_test.sh
 ```
 
-Ожидаемый результат: `Ran 118 tests ... OK`, `INTEGRATION OK`, `read-path smoke OK`, `MIGRATION OK`, `SQLITE MIGRATION OK` и `ROUNDTRIP OK`.
+Ожидаемый результат: `Ran 123 tests ... OK`, `INTEGRATION OK`, `read-path smoke OK`, `MIGRATION OK`, `SQLITE MIGRATION OK` и `ROUNDTRIP OK`.
+Для shim-варианта: `SMOKE_MODE=shim ./scripts/run_ha_smoke.sh` (тоже `read-path smoke OK`).
 
 ## 10. Проверка на реальном дампе (HA 2026.11.2, MySQL 8.4.6)
 

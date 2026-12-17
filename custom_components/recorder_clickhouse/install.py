@@ -104,13 +104,16 @@ def install() -> bool:
     from . import history_api, purge_api, statistics_api
     from .instance import ClickHouseRecorder
 
-    mapping: dict[int, Any] = {}
+    mapping: dict[int, tuple[Any, Any]] = {}
 
     def _patch(module: Any, name: str, new: Any) -> None:
         old = getattr(module, name, None)
         if old is None or old is new:
             return
-        mapping[id(old)] = new
+        # Keep a strong reference to the old function (and compare by
+        # identity in _rebind): storing only id(old) lets Python reuse the
+        # id after the function is collected, rebinding unrelated attributes.
+        mapping[id(old)] = (old, new)
         setattr(module, name, new)
 
     for name in _HISTORY_FUNCTIONS:
@@ -221,8 +224,9 @@ def _rebind(mapping: dict[int, Any]) -> None:
         if module_name.startswith("custom_components."):
             continue
         for attr, value in list(vars(module).items()):
-            if id(value) in mapping:
-                setattr(module, attr, mapping[id(value)])
+            entry = mapping.get(id(value))
+            if entry is not None and entry[0] is value:
+                setattr(module, attr, entry[1])
 
 
 def is_installed() -> bool:

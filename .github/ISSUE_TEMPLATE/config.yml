@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Compatibility and known issues
+    url: https://github.com/ivmaks/ha-clickhouse/blob/main/docs/en/known-issues.md
+    about: Check supported HA versions and known private API limitations first.
+  - name: Security policy
+    url: https://github.com/ivmaks/ha-clickhouse/blob/main/SECURITY.md
+    about: Please report vulnerabilities privately, not in public issues.
