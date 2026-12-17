@@ -51,7 +51,22 @@ GRANT SHOW COLUMNS ON ha.*;
 `GRANT ALL ON ha.*` does not include `SHOW COLUMNS`; without it
 `clickhouse-connect` cannot insert rows and fails with
 `Not enough privileges: SHOW COLUMNS`. `SELECT ON system.*` is needed for
-`system.parts` (downsampling/purge) and `system.settings`.
+`system.parts` (downsampling/purge), `system.settings`, `system.tables` and
+`system.databases`.
+
+`system.*` also exposes `system.query_log`/`system.query_thread_log`, which
+contain SQL from other users and administrators. The backend does not need
+them: after granting, revoke query-log access (verified on ClickHouse 25.8; use
+an admin user or temporarily re-grant for query diagnostics):
+
+```sql
+REVOKE SELECT ON system.query_log FROM ha;
+-- if query_thread_log is enabled:
+-- REVOKE SELECT ON system.query_thread_log FROM ha;
+```
+
+For users.xml, grant only the needed tables (`system.parts`, `system.settings`,
+`system.tables`, `system.databases`) instead of `system.*`.
 
 For migration, these source grants are required (remove them afterwards):
 
@@ -68,6 +83,7 @@ If the user is defined in `users.d`/`users.xml`, SQL grants will not persist
   <query>GRANT ALL ON ha.*</query>
   <query>GRANT SELECT ON system.*</query>
   <query>GRANT SHOW COLUMNS ON ha.*</query>
+  <query>REVOKE SELECT ON system.query_log FROM ha</query>
   <!-- migration only -->
   <query>GRANT READ ON MYSQL</query>
   <query>GRANT CREATE TEMPORARY TABLE ON *.*</query>
@@ -373,6 +389,27 @@ from state deltas and circular means from `sin_state`/`cos_state`.
   raw history is not kept in `states`; history older than 30 days lives in
   `states_5m`.
 * Statistics: 5-minute/hourly/daily — 5 years; job every 5 minutes.
+* Disk sizing guide (measured on t320 on 2026-12-17, ~1235 entities,
+  ~230k states/day; ZSTD compression included):
+
+  | Table | Rows | Size | Measured window | 5-year estimate |
+  |---|---:|---:|---|---:|
+  | `states` (raw 30 days) | 10.97M | 271 MiB | ~47 days | ~0.17 GiB (steady state) |
+  | `states_5m` | 1.58M | 43.7 MiB | ~71 days | ~1.1 GiB |
+  | `statistics_5m` | 9.8M | 224 MiB | ~101 days | **~4.0 GiB** |
+  | `statistics` | 5.2M | 70.6 MiB | ~3.1 years | ~0.12 GiB |
+  | `statistics_daily` | 218k | 2.8 MiB | ~3.1 years | <5 MiB |
+  | `events` | 299k | 8.8 MiB | ~101 days | ~0.16 GiB |
+
+  Total HA data for 5 years ≈ **5.5–6 GiB**; `statistics_5m` dominates
+  (≈2.2 MiB/day). Scale by entity count/update rate; keep ≥30% free headroom
+  for merges/backups and cap system logs separately (`system.query_log` on
+  t320, for example, used 7.25 GiB). To size a live instance:
+  ```sql
+  SELECT table, sum(rows) rows, formatReadableSize(sum(bytes_on_disk)) sz
+  FROM system.parts WHERE database='ha' AND active GROUP BY table
+  ORDER BY sum(bytes_on_disk) DESC;
+  ```
 * Monitoring:
   ```sql
   SELECT * FROM system.mutations WHERE database='ha' AND NOT is_done;

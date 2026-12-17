@@ -51,8 +51,10 @@ Roadmap to a public release. Items are ordered by priority; P0 blocks release.
 - [x] Add a migration checklist for a dedicated read-only MySQL user, password
       rotation and grant cleanup.
 - [x] Document `SHOW COLUMNS ON ha.*`, `SELECT ON system.*`, `ALL ON ha.*`.
-- [ ] Review whether `system.query_log` access should be restricted for the
-      `ha` user.
+- [x] Review whether `system.query_log` access should be restricted for the
+      `ha` user: backend only needs `system.parts/settings/tables/databases`;
+      docs now recommend `REVOKE SELECT ON system.query_log FROM ha` (verified
+      on ClickHouse 25.8).
 
 ### Documentation
 
@@ -89,7 +91,8 @@ Roadmap to a public release. Items are ordered by priority; P0 blocks release.
 - [x] Add `logbook` runtime validation on supported HA versions.
 - [x] Add a health/status sensor or diagnostic endpoint for ingestion backlog,
       last flush and ClickHouse latency.
-- [ ] Add retention and disk-usage guidance based on real data.
+- [x] Add retention and disk-usage guidance based on real data (measured t320
+      table sizes + 5-year estimate in `docs/{ru,en}/install-live.md` §9).
 
 ### Migration coverage (forward and reverse)
 

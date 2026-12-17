@@ -50,8 +50,24 @@ GRANT SHOW COLUMNS ON ha.*;
 
 `GRANT ALL ON ha.*` не покрывает `SHOW COLUMNS`; без него `clickhouse-connect`
 не может вставлять строки и падает с `Not enough privileges: SHOW COLUMNS`.
-`SELECT ON system.*` нужен для `system.parts` (прореживание/purge) и
-`system.settings`.
+`SELECT ON system.*` нужен для `system.parts` (прореживание/purge),
+`system.settings`, `system.tables` и `system.databases`.
+
+`system.*` также открывает `system.query_log`/`system.query_thread_log`, где
+видны SQL других пользователей и администраторов. Бэкенду эти таблицы не
+нужны: после выдачи прав отзовите доступ к логам запросов (проверено на
+ClickHouse 25.8; для диагностики запросов используйте admin-пользователя или
+временно верните грант):
+
+```sql
+REVOKE SELECT ON system.query_log FROM ha;
+-- если включён query_thread_log:
+-- REVOKE SELECT ON system.query_thread_log FROM ha;
+```
+
+Альтернатива для users.xml: выдавать не `system.*`, а только необходимые
+таблицы (`system.parts`, `system.settings`, `system.tables`,
+`system.databases`).
 
 Для миграции дополнительно нужны source-гранты (удалить после импорта):
 
@@ -68,6 +84,7 @@ GRANT CREATE TEMPORARY TABLE ON *.*;
   <query>GRANT ALL ON ha.*</query>
   <query>GRANT SELECT ON system.*</query>
   <query>GRANT SHOW COLUMNS ON ha.*</query>
+  <query>REVOKE SELECT ON system.query_log FROM ha</query>
   <!-- только на время миграции -->
   <query>GRANT READ ON MYSQL</query>
   <query>GRANT CREATE TEMPORARY TABLE ON *.*</query>
@@ -374,6 +391,28 @@ python3 scripts/export_clickhouse_sqlite.py \
   удалены: полная сырая история в `states` не сохраняется, история старше
   30 дней остаётся в `states_5m`.
 * Статистика: 5 минут — 5 лет, час/сутки — 5 лет; job раз в 5 минут.
+* Ориентиры по диску (замер на t320 2026-12-17, ~1235 сущностей, ~230 тыс.
+  состояний/сутки; сжатие ZSTD уже учтено):
+
+  | Таблица | Строк | Размер | Период замера | Прогноз на 5 лет |
+  |---|---:|---:|---|---:|
+  | `states` (raw 30 дней) | 10,97 млн | 271 MiB | ~47 дней | ~0,17 ГиБ (steady state) |
+  | `states_5m` | 1,58 млн | 43,7 MiB | ~71 день | ~1,1 ГиБ |
+  | `statistics_5m` | 9,8 млн | 224 MiB | ~101 день | **~4,0 ГиБ** |
+  | `statistics` | 5,2 млн | 70,6 MiB | ~3,1 года | ~0,12 ГиБ |
+  | `statistics_daily` | 218 тыс. | 2,8 MiB | ~3,1 года | <5 МиБ |
+  | `events` | 299 тыс. | 8,8 MiB | ~101 день | ~0,16 ГиБ |
+
+  Итого данные HA на 5 лет ≈ **5,5–6 ГиБ**; основной вклад даёт
+  `statistics_5m` (≈2,2 MiB/сутки). Реальный объём масштабируется по числу
+  сущностей и частоте обновлений; держите запас ≥30% на merge/бэкапы и
+  отдельно ограничивайте системные логи (`system.query_log` на t320,
+  например, занимал 7,25 ГиБ). Для оценки:
+  ```sql
+  SELECT table, sum(rows) rows, formatReadableSize(sum(bytes_on_disk)) sz
+  FROM system.parts WHERE database='ha' AND active GROUP BY table
+  ORDER BY sum(bytes_on_disk) DESC;
+  ```
 * Мониторинг:
   ```sql
   SELECT * FROM system.mutations WHERE database='ha' AND NOT is_done;

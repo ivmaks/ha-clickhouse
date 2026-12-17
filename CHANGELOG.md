@@ -94,6 +94,11 @@ for example `2026.12.0.1` targets the HA 2026.12 series. See
 
 ### Changed
 
+* Security hardening: docs now recommend revoking `SELECT ON system.query_log`
+  (and `query_thread_log`) from the `ha` user; the backend only needs
+  `system.parts`, `system.settings`, `system.tables` and `system.databases`.
+  Retention/disk-usage guidance updated with measured t320 table sizes and
+  5-year estimates (~5.5–6 GiB, dominated by `statistics_5m`).
 * Migration docs (RU/EN) now describe checkpoints/resume, overlap cutoff
   boundaries, `--rollup-only` and `SHOW GRANTS`/`REVOKE` cleanup verification.
 * README/docs updated for the new overlay location (`overlay/recorder/`),
