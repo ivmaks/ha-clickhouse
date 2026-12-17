@@ -46,9 +46,12 @@ API `recorder`/`history`/`statistics`/`logbook`. Прочитайте это п�
   внешняя SQL-миграция не увидят изменений до рестарта/refresh. Останавливайте
   HA на время импорта из MySQL/SQLite.
 * **5-минутная статистика и прореживание.** Сырые `states` старше 30 дней
-  сворачиваются в `states_5m` и удаляются; TTL 5 лет. Watermark job — в
-  `statistics_watermark`; после долгого простоя при необходимости запустите
-  `scripts/backfill_statistics.py` (или `--rollup-only` у импортёра).
+  сворачиваются в `states_5m` и удаляются; TTL 5 лет. `states_5m` использует
+  `ReplacingMergeTree`: повторная вставка тех же `(entity_id, last_updated_ts)`
+  схлопывается при merge, а миграция схемы v2 пересобирает таблицу и удаляет
+  уже накопленные дубли. Watermark job — в `statistics_watermark`; после
+  долгого простоя при необходимости запустите `scripts/backfill_statistics.py`
+  (или `--rollup-only` у импортёра).
 * **Дрейф приватных API.** Это экспериментальный community-проект, не связанный
   с Home Assistant / Nabu Casa и не поддерживаемый ими. Сначала пробуйте на
   копии данных.

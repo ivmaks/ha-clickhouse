@@ -366,10 +366,10 @@ from state deltas and circular means from `sin_state`/`cos_state`.
   with ClickHouse these are intentional no-ops (no exclusive lock is needed
   and they do not create a snapshot). Restore a ClickHouse volume/snapshot
   while HA is stopped, then start HA or run the reverse export (§8).
-* Downsampling: raw 30 days → `states_5m`; hard TTL 5 years; job every 6 hours.
-  On the first start after migration, old raw partitions are downsampled and
-  dropped: full raw history is not kept in `states`; history older than 30 days
-  lives in `states_5m`.
+* Downsampling: raw 30 days → `states_5m` (`ReplacingMergeTree`); hard TTL 5
+  years; job every 6 hours. On the first start after migration, old raw
+  partitions are downsampled and dropped: full raw history is not kept in
+  `states`; history older than 30 days lives in `states_5m`.
 * Statistics: 5-minute/hourly/daily — 5 years; job every 5 minutes.
 * Monitoring:
   ```sql
@@ -389,9 +389,9 @@ SELECT max(version) FROM ha.schema_version;
 
 On startup `ensure_schema()`:
 
-* applies the latest baseline schema and the historical column additions to a
-  fresh or legacy unversioned database, then records version `1`; log:
-  `ClickHouse schema initialized at vN`;
+* applies the latest baseline schema, the historical column additions and
+  forward migrations up to the current version to a fresh or legacy unversioned
+  database; log: `ClickHouse schema initialized at vN`;
 * applies pending forward migrations from `migrations.py` in order to a
   versioned database and records each version; log:
   `ClickHouse schema upgraded vN -> vM`. Migrations are idempotent, so an

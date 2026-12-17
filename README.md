@@ -91,7 +91,7 @@ flowchart LR
 | Объект                      | Движок               | Ключ сортировки / партиции                    |
 | --------------------------- | -------------------- | --------------------------------------------- |
 | `ha.states`                 | `MergeTree`          | `ORDER BY (entity_id, last_updated_ts)`       |
-| `ha.states_5m`              | `MergeTree`          | 1 строка на entity/5 минут после прореживания |
+| `ha.states_5m`              | `ReplacingMergeTree` | 1 строка на entity/5 минут (дубли схлопываются) |
 | `ha.states_all`             | `Merge` (states + states_5m) | через него читает History |
 | `ha.events`                 | `MergeTree`          | `ORDER BY (event_type, time_fired_ts)`        |
 | `ha.statistics`             | `AggregatingMergeTree` | `ORDER BY (entity_id, hour)`                |

@@ -64,7 +64,9 @@ SETTINGS index_granularity = 8192,
 -- -----------------------------------------------------------------------------
 -- Downsampled raw states: one row per entity per 5 minutes (last value in the
 -- bucket, with full attributes). Older raw partitions are aggregated here and
--- dropped; history reads go through ha.states_all.
+-- dropped; history reads go through ha.states_all. ReplacingMergeTree keeps
+-- re-runs/retries idempotent by collapsing identical rows with the same
+-- (entity_id, last_updated_ts) key.
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS ha.states_5m
 (
@@ -79,7 +81,7 @@ CREATE TABLE IF NOT EXISTS ha.states_5m
     context_parent_id Nullable(String)                CODEC(ZSTD(3)),
     origin_idx        UInt8 DEFAULT 0
 )
-ENGINE = MergeTree
+ENGINE = ReplacingMergeTree
 PARTITION BY toYYYYMM(last_updated_ts)
 ORDER BY (entity_id, last_updated_ts)
 TTL toDateTime(last_updated_ts) + toIntervalYear(5) DELETE

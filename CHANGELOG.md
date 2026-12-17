@@ -77,6 +77,11 @@ for example `2026.12.0.1` targets the HA 2026.12 series. See
 
 ### Fixed
 
+* `ha.states_5m` now uses `ReplacingMergeTree`; schema migration v2 rebuilds
+  existing tables through an atomic `EXCHANGE TABLES`, keeping the latest row
+  per `(entity_id, 5-minute bucket)` and collapsing exact duplicate rows.
+  Schema version is now `2`; fresh and upgraded databases converge through
+  the same idempotent migration.
 * Re-running or resuming the MySQL importer no longer duplicates
   states/events/statistics, and the daily rollup skips days that already exist
   in `statistics_daily`.

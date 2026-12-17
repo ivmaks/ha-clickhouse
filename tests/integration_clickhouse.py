@@ -94,6 +94,10 @@ def check_schema_versions(port: int) -> None:
     storage.ensure_schema()
     version = storage.query("SELECT max(version) FROM ha_schema.schema_version")[0][0]
     assert int(version) == migrations_module.SCHEMA_VERSION, version
+    engine = storage.query(
+        "SELECT engine FROM system.tables WHERE database = 'ha_schema' AND name = 'states_5m'"
+    )[0][0]
+    assert engine == "ReplacingMergeTree", engine
 
     # Simulate a database created before schema versioning: no version table,
     # missing the columns that were added historically.
@@ -158,8 +162,83 @@ def check_schema_versions(port: int) -> None:
         raise AssertionError("expected SchemaVersionError for newer schema")
 
 
+def check_states_5m_v2_migration(port: int) -> None:
+    """A v1 MergeTree states_5m with duplicates becomes deduplicated ReplacingMergeTree."""
+    db = "ha_schema_v1"
+    config = RecorderConfig(port=port, database=db)
+    storage = ClickHouseStorage(config)
+    storage.execute(f"DROP DATABASE IF EXISTS {db}")
+    storage.execute(f"CREATE DATABASE {db}")
+    storage.execute(
+        f"""CREATE TABLE {db}.schema_version
+        (
+            version    UInt32,
+            applied_at DateTime64(3, 'UTC') DEFAULT now64(3),
+            name       String DEFAULT ''
+        )
+        ENGINE = ReplacingMergeTree(applied_at)
+        ORDER BY version"""
+    )
+    storage.execute(
+        f"""CREATE TABLE {db}.states_5m
+        (
+            entity_id         LowCardinality(String),
+            state             String                          CODEC(ZSTD(3)),
+            state_num         Nullable(Float64),
+            attributes        String                          CODEC(ZSTD(3)),
+            last_updated_ts   DateTime64(3, 'UTC'),
+            last_changed_ts   Nullable(DateTime64(3, 'UTC')),
+            context_id        String                          CODEC(ZSTD(3)),
+            context_user_id   Nullable(String)                CODEC(ZSTD(3)),
+            context_parent_id Nullable(String)                CODEC(ZSTD(3)),
+            origin_idx        UInt8 DEFAULT 0
+        )
+        ENGINE = MergeTree
+        PARTITION BY toYYYYMM(last_updated_ts)
+        ORDER BY (entity_id, last_updated_ts)"""
+    )
+    storage.execute(f"INSERT INTO {db}.schema_version (version, name) VALUES (1, 'baseline')")
+    # Leftover from an interrupted copy must be cleaned up by the migration.
+    storage.execute(f"CREATE TABLE {db}.states_5m_migrating (x UInt8) ENGINE = Memory")
+    rows = [
+        state("sensor.temp", "21", T0 + timedelta(minutes=1)),
+        state("sensor.temp", "21", T0 + timedelta(minutes=1)),
+        state("sensor.temp", "22", T0 + timedelta(minutes=4)),
+        state("sensor.temp", "23", T0 + timedelta(minutes=30)),
+    ]
+    storage.insert(f"{db}.states_5m", STATE_COLUMNS, rows)
+    assert storage.query(f"SELECT count() FROM {db}.states_5m")[0][0] == 4
+
+    migrated = ClickHouseStorage(config)
+    migrated.ensure_schema()
+    assert (
+        migrated.query(
+            f"SELECT engine FROM system.tables WHERE database = '{db}' AND name = 'states_5m'"
+        )[0][0]
+        == "ReplacingMergeTree"
+    )
+    assert migrated.query(f"SELECT count() FROM {db}.states_5m")[0][0] == 2
+    states = [
+        row[0]
+        for row in migrated.query(f"SELECT state FROM {db}.states_5m ORDER BY last_updated_ts")
+    ]
+    assert states == ["22", "23"], states
+    assert (
+        migrated.query(
+            f"SELECT count() FROM system.tables WHERE database = '{db}' "
+            "AND name = 'states_5m_migrating'"
+        )[0][0]
+        == 0
+    )
+    assert (
+        int(migrated.query(f"SELECT max(version) FROM {db}.schema_version")[0][0])
+        == migrations_module.SCHEMA_VERSION
+    )
+
+
 def run(port: int) -> None:
     check_schema_versions(port)
+    check_states_5m_v2_migration(port)
     config = RecorderConfig(port=port, database="ha")
     storage = ClickHouseStorage(config)
     storage.ensure_schema()
