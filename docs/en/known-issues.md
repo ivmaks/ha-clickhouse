@@ -29,13 +29,15 @@ the log and run `./scripts/run_ha_smoke.sh` (overlay) and `SMOKE_MODE=shim
   issues: the stock implementation needs a SQLAlchemy session. Statistics
   editing/import commands are implemented, but issue validation is not.
 * **`last_reported_ts` and `old_state_id` are not stored.** Reverse export to
-  SQLite cannot restore them; `last_reported_ts` is `NULL` and `old_state_id` is
-  `NULL` in exported databases.
-* **Reverse export is currently SQLite-only** (HA SQLite schema version 53,
-  HA 2026.11/2026.12). MySQL/PostgreSQL reverse exports are not implemented.
-  Exported `sum`/`last_reset_ts` for `has_sum` statistics are reconstructed from
-  state deltas; circular means are reconstructed from `sin_state`/`cos_state`.
-  For a real rollback, take a ClickHouse backup/snapshot before upgrading.
+  SQLite/MySQL/PostgreSQL cannot restore them; `last_reported_ts` is `NULL` and
+  `old_state_id` is `NULL` in exported databases.
+* **Reverse export** supports SQLite (`export_clickhouse_sqlite.py`) and SQL
+  dumps for MySQL/PostgreSQL (`export_clickhouse_sql.py --target
+  mysql|postgresql`), stock HA schema version 53 (HA 2026.11/2026.12). Load
+  the dump into a fresh empty database; `sum`/`last_reset_ts` for `has_sum`
+  statistics and circular means are reconstructed approximately from state
+  deltas and `sin_state`/`cos_state`. For a real rollback, take a ClickHouse
+  backup/snapshot before upgrading.
 * **Native HA backups do not include ClickHouse data.** The backup integration
   calls `lock_database()`/`unlock_database()`, which are intentionally no-ops
   for ClickHouse (no exclusive lock is needed). Back up ClickHouse separately

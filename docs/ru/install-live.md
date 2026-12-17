@@ -374,8 +374,11 @@ python3 scripts/import_ha_sqlite.py \
 
 ## 8. Откат
 
-Если ClickHouse уже наполнен, экспортируйте его обратно в стоковый SQLite
-(схема HA 2026.11/2026.12, `SCHEMA_VERSION=53`):
+Если ClickHouse уже наполнен, экспортируйте его обратно в стоковую схему HA
+2026.11/2026.12 (`SCHEMA_VERSION=53`): SQLite-файл или SQL-дамп для
+MySQL/PostgreSQL.
+
+### SQLite
 
 ```bash
 python3 scripts/export_clickhouse_sqlite.py \
@@ -384,14 +387,36 @@ python3 scripts/export_clickhouse_sqlite.py \
   --sqlite-path /config/home-assistant_v2.db.new
 ```
 
-Файл пишется во временный и атомарно переименовывается; существующий target
-требует `--overwrite`, `--dry-run` показывает counts/цель без записи. Переносятся
+### MySQL / PostgreSQL
+
+```bash
+python3 scripts/export_clickhouse_sql.py \
+  --target postgresql \
+  --ch-url http://127.0.0.1:8124 \
+  --ch-user ha --ch-password-file /run/secrets/ch_ha \
+  --sql-path /tmp/ha-export.sql
+
+# загрузите в НОВУЮ пустую БД:
+psql -v ON_ERROR_STOP=1 -U ha -d homeassistant -f /tmp/ha-export.sql
+# или:
+mysql -uroot -p --default-character-set=utf8mb4 homeassistant < /tmp/ha-export.sql
+```
+
+Для MySQL укажите `--target mysql`. Дамп содержит DDL стоковой схемы HA и
+INSERT'ы; для PostgreSQL дополнительно синхронизируются identity-последовательности,
+поэтому после загрузки HA может сразу писать новые строки. Целевую БД создавайте
+пустой; повторный экспорт в существующий SQL-файл требует `--overwrite`.
+
+Все экспортёры пишут во временный файл и атомарно переименовывают его;
+`--dry-run` показывает counts/цель без записи. Переносятся
 `states`/`state_attributes`/`states_meta`, `events`/`event_types`/`event_data`,
 `statistics_meta`, часовые `statistics` и `statistics_short_term`, а также
 `statistics_runs` (чтобы стоковый HA не пересчитывал старую статистику).
 Не переносятся `last_reported_ts` и `old_state_id` (в ClickHouse их нет);
-`sum`/`last_reset_ts` для `has_sum` восстанавливаются по дельтам состояний, а
-круговая средняя — из `sin_state`/`cos_state`.
+`sum`/`last_reset_ts` для `has_sum` и круговая средняя восстанавливаются из
+`sin_state`/`cos_state`/дельт состояний. Round-trip тесты: SQLite
+(`run_migration_sqlite_test.sh`) и MySQL/PostgreSQL (`run_migration_test.sh` /
+`run_migration_postgres_test.sh`).
 
 1. Остановите HA.
 2. Уберите `custom_components/recorder` и `custom_components/recorder_clickhouse`.

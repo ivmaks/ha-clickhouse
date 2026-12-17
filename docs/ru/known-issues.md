@@ -28,13 +28,14 @@ API `recorder`/`history`/`statistics`/`logbook`. Прочитайте это п�
   проблем: штатной реализации нужна SQLAlchemy-сессия. Команды
   редактирования/импорта статистики реализованы, валидация issues — нет.
 * **`last_reported_ts` и `old_state_id` не хранятся.** Обратный экспорт в
-  SQLite их не восстанавливает (`NULL`).
-* **Обратный экспорт пока только в SQLite** (схема HA SQLite версии 53,
-  HA 2026.11/2026.12). Обратный экспорт в MySQL/PostgreSQL не реализован.
-  В экспортированном SQLite `sum`/`last_reset_ts` для `has_sum` и круговая
-  средняя восстанавливаются приближённо (по дельтам состояний и
-  `sin_state`/`cos_state`). Для реального отката делайте бэкап/снапшот
-  ClickHouse до апгрейда.
+  SQLite/MySQL/PostgreSQL их не восстанавливает (`NULL`).
+* **Обратный экспорт** поддерживает SQLite (`export_clickhouse_sqlite.py`) и
+  SQL-дампы для MySQL/PostgreSQL (`export_clickhouse_sql.py --target
+  mysql|postgresql`), схема HA версии 53 (HA 2026.11/2026.12). Дамп грузится в
+  новую пустую БД; `sum`/`last_reset_ts` для `has_sum` и круговая средняя
+  восстанавливаются приближённо (по дельтам состояний и
+  `sin_state`/`cos_state`). Для реального отката всё равно делайте
+  бэкап/снапшот ClickHouse до апгрейда.
 * **Штатный backup HA не включает данные ClickHouse.** Backup-интеграция
   вызывает `lock_database()`/`unlock_database()` — для ClickHouse это
   намеренные no-op (монопольная блокировка не нужна). Бэкапьте ClickHouse

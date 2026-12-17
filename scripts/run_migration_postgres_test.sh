@@ -13,10 +13,12 @@ SUFFIX="${SUFFIX:-$$}"
 NET="ha-pg-mig-test-${SUFFIX}"
 PG_NAME="ha-pg-mig-pg-${SUFFIX}"
 CH_NAME="ha-pg-mig-ch-${SUFFIX}"
+WORKDIR=""
 
 cleanup() {
   podman rm -f "${PG_NAME}" "${CH_NAME}" >/dev/null 2>&1 || true
   podman network rm "${NET}" >/dev/null 2>&1 || true
+  if [ -n "${WORKDIR}" ]; then rm -rf "${WORKDIR}"; fi
 }
 trap cleanup EXIT
 
@@ -175,6 +177,39 @@ podman run --rm --network "${NET}" \
     --pg-host postgres --pg-port 5432 \
     --pg-user ha --pg-password "${PG_PASSWORD}" \
     --ch-url http://clickhouse:8123 || status=$?
+if [ "${status}" -eq 0 ]; then
+  WORKDIR="$(mktemp -d)"
+  echo "=== reverse round-trip (PostgreSQL export)"
+  podman run --rm --network "${NET}" \
+    -e PYTHONPATH=/src \
+    -e PYTHONDONTWRITEBYTECODE=1 \
+    -v "${ROOT}":/src:ro \
+    -v "${WORKDIR}":/work \
+    "${PY_IMAGE}" \
+    python /src/tests/integration_roundtrip_sql.py \
+      --target postgresql --phase prepare \
+      --ch-url http://clickhouse:8123 \
+      --source-host postgres --source-port 5432 \
+      --source-user ha --source-password "${PG_PASSWORD}" \
+      --sql-path /work/export.sql || status=$?
+  if [ "${status}" -eq 0 ]; then
+    podman exec "${PG_NAME}" psql -U ha -d postgres \
+      -c "DROP DATABASE IF EXISTS exported;" \
+      -c "CREATE DATABASE exported;"
+    podman exec -i "${PG_NAME}" psql -v ON_ERROR_STOP=1 -U ha -d exported < "${WORKDIR}/export.sql"
+    podman run --rm --network "${NET}" \
+      -e PYTHONPATH=/src \
+      -e PYTHONDONTWRITEBYTECODE=1 \
+      -v "${ROOT}":/src:ro \
+      -v "${WORKDIR}":/work \
+      "${PY_IMAGE}" \
+      bash -c 'pip install -q "psycopg2-binary==2.9.10" >/dev/null && python /src/tests/integration_roundtrip_sql.py \
+        --target postgresql --phase verify \
+        --source-host postgres --source-port 5432 \
+        --source-user ha --source-password "'"${PG_PASSWORD}"'" \
+        --source-database homeassistant --exported-database exported' || status=$?
+  fi
+fi
 if [ "${status}" -ne 0 ]; then
   echo "--- ClickHouse log (tail) ---" >&2
   podman logs "${CH_NAME}" 2>&1 | tail -40 >&2

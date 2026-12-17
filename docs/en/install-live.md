@@ -369,8 +369,11 @@ fallback; column mapping is the same.
 
 ## 8. Rollback
 
-If ClickHouse is already populated, export it back to a stock SQLite database
-(HA 2026.11/2026.12 schema, `SCHEMA_VERSION=53`):
+If ClickHouse is already populated, export it back to the stock HA
+2026.11/2026.12 schema (`SCHEMA_VERSION=53`): a SQLite file or an SQL dump for
+MySQL/PostgreSQL.
+
+### SQLite
 
 ```bash
 python3 scripts/export_clickhouse_sqlite.py \
@@ -379,14 +382,36 @@ python3 scripts/export_clickhouse_sqlite.py \
   --sqlite-path /config/home-assistant_v2.db.new
 ```
 
-The file is written to a temporary path and atomically renamed; an existing
-target requires `--overwrite`, and `--dry-run` reports counts/target without
-writing. It exports `states`/`state_attributes`/`states_meta`,
-`events`/`event_types`/`event_data`, `statistics_meta`, hourly `statistics`,
-`statistics_short_term`, and `statistics_runs` (so stock HA does not recompile
-old statistics). `last_reported_ts` and `old_state_id` are not preserved (not
-stored in ClickHouse); `sum`/`last_reset_ts` for `has_sum` are reconstructed
-from state deltas and circular means from `sin_state`/`cos_state`.
+### MySQL / PostgreSQL
+
+```bash
+python3 scripts/export_clickhouse_sql.py \
+  --target postgresql \
+  --ch-url http://127.0.0.1:8124 \
+  --ch-user ha --ch-password-file /run/secrets/ch_ha \
+  --sql-path /tmp/ha-export.sql
+
+# load into a NEW empty database:
+psql -v ON_ERROR_STOP=1 -U ha -d homeassistant -f /tmp/ha-export.sql
+# or:
+mysql -uroot -p --default-character-set=utf8mb4 homeassistant < /tmp/ha-export.sql
+```
+
+Use `--target mysql` for MySQL. The dump contains the stock HA DDL and INSERT
+statements; for PostgreSQL it also advances identity sequences so HA can write
+new rows immediately. Load into an empty database; overwriting an existing SQL
+file requires `--overwrite`.
+
+All exporters write to a temporary path and atomically rename; `--dry-run`
+reports counts/target without writing. They export
+`states`/`state_attributes`/`states_meta`, `events`/`event_types`/`event_data`,
+`statistics_meta`, hourly `statistics`, `statistics_short_term`, and
+`statistics_runs` (so stock HA does not recompile old statistics).
+`last_reported_ts` and `old_state_id` are not preserved (not stored in
+ClickHouse); `sum`/`last_reset_ts` for `has_sum` and circular means are
+reconstructed from state deltas and `sin_state`/`cos_state`. Round-trip tests:
+SQLite (`run_migration_sqlite_test.sh`) and MySQL/PostgreSQL
+(`run_migration_test.sh` / `run_migration_postgres_test.sh`).
 
 1. Stop HA.
 2. Remove `custom_components/recorder` and `custom_components/recorder_clickhouse`.

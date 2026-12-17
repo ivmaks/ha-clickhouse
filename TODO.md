@@ -98,9 +98,9 @@ Roadmap to a public release. Items are ordered by priority; P0 blocks release.
 
 | Source | Forward to ClickHouse | Reverse from ClickHouse |
 |---|---|---|
-| MySQL | script (`scripts/import_ha_mysql.py`) | not implemented |
+| MySQL | script (`scripts/import_ha_mysql.py`) | script (`scripts/export_clickhouse_sql.py --target mysql`) |
 | SQLite | script (`scripts/import_ha_sqlite.py`) | script (`scripts/export_clickhouse_sqlite.py`) |
-| PostgreSQL | script (`scripts/import_ha_postgres.py`) | not implemented |
+| PostgreSQL | script (`scripts/import_ha_postgres.py`) | script (`scripts/export_clickhouse_sql.py --target postgresql`) |
 
 - [x] Add a PostgreSQL → ClickHouse importer (`scripts/import_ha_postgres.py`)
       using ClickHouse's `postgresql()` table function, with the same
@@ -110,14 +110,19 @@ Roadmap to a public release. Items are ordered by priority; P0 blocks release.
       with a test.
 - [x] Add a ClickHouse → SQLite reverse export that recreates HA's stock
       recorder schema, so the stock recorder can start on the target.
-- [ ] Add a ClickHouse → MySQL reverse export with the same schema guarantees.
-- [ ] Add a ClickHouse → PostgreSQL reverse export once the forward importer
-      exists.
-- [ ] Add round-trip integration tests (source → ClickHouse → source): row
-      counts, min/max timestamps, statistics boundaries and a sample of
-      states/events.
-- [ ] Keep the forward/reverse matrix above and in the docs in sync: every
-      source with a forward path must also have a reverse path.
+- [x] Add a ClickHouse → MySQL reverse export with the same schema guarantees
+      (`scripts/export_clickhouse_sql.py --target mysql`: stock HA schema 53,
+      atomic SQL dump, `--dry-run`/`--overwrite`, `statistics_runs` marker).
+- [x] Add a ClickHouse → PostgreSQL reverse export
+      (`scripts/export_clickhouse_sql.py --target postgresql`, including
+      identity-sequence synchronization after load).
+- [x] Add round-trip integration tests (source → ClickHouse → source): SQLite
+      (`integration_roundtrip.py`), MySQL and PostgreSQL
+      (`integration_roundtrip_sql.py` via the migration test scripts) covering
+      row counts, min/max timestamps, statistics boundaries, samples and
+      auto-increment/identity continuation.
+- [x] Keep the forward/reverse matrix above and in the docs in sync: every
+      source with a forward path has a reverse path.
 
 ## P2 — community and polish
 
@@ -139,4 +144,4 @@ A release is public-ready when:
 - [x] All required ClickHouse/MySQL grants are documented and least-privilege.
 - [x] Public history and repository metadata use `ivmaks` only.
 - [x] `CHANGELOG.md` has an `Unreleased` or release section matching the tag.
-- [ ] Reverse migration exists for every source with a supported forward migration.
+- [x] Reverse migration exists for every source with a supported forward migration.

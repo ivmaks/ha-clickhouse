@@ -952,10 +952,14 @@ def run_ha_statistics_phase(
         )
         ch.execute(
             f"INSERT INTO {ch.database}.{target} "
-            f"(entity_id, {bucket}, min_state, max_state, mean_state, sum_state, samples, "
-            "first_state, last_state_num, last_state_text, max_updated_ts) "
+            f"(entity_id, {bucket}, min_state, max_state, mean_state, sum_state, sin_state, "
+            "cos_state, samples, first_state, last_state_num, last_state_text, max_updated_ts) "
             "SELECT m.statistic_id, toDateTime(ifNull(st.start_ts, 0), 'UTC'), "
-            "minState(st.min), maxState(st.max), avgState(st.mean), sumState(st.mean), countState(), "
+            "minState(st.min), maxState(st.max), avgState(st.mean), sumState(st.mean), "
+            "sumState(if(m.mean_type = 2 AND st.mean IS NOT NULL, "
+            "sin(radians(st.mean)), NULL)), "
+            "sumState(if(m.mean_type = 2 AND st.mean IS NOT NULL, "
+            "cos(radians(st.mean)), NULL)), countState(), "
             "argMinState(st.min, toDateTime64(ifNull(st.start_ts, 0), 3, 'UTC')), "
             "argMaxState(st.state, toDateTime64(ifNull(st.start_ts, 0), 3, 'UTC')), "
             "argMaxState(CAST('' AS String), toDateTime64(ifNull(st.start_ts, 0), 3, 'UTC')), "
@@ -964,7 +968,7 @@ def run_ha_statistics_phase(
             f"INNER JOIN {postgresql_table(args, 'statistics_meta')} AS m "
             "ON st.metadata_id = m.id "
             f"WHERE {where} "
-            "GROUP BY m.statistic_id, st.start_ts",
+            "GROUP BY m.statistic_id, m.mean_type, st.start_ts",
             params,
             settings={"insert_deduplication_token": token},
         )

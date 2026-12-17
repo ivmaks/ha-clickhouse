@@ -13,10 +13,12 @@ SUFFIX="${SUFFIX:-$$}"
 NET="ha-mig-test-${SUFFIX}"
 MYSQL_NAME="ha-mig-mysql-${SUFFIX}"
 CH_NAME="ha-mig-ch-${SUFFIX}"
+WORKDIR=""
 
 cleanup() {
   podman rm -f "${MYSQL_NAME}" "${CH_NAME}" >/dev/null 2>&1 || true
   podman network rm "${NET}" >/dev/null 2>&1 || true
+  if [ -n "${WORKDIR}" ]; then rm -rf "${WORKDIR}"; fi
 }
 trap cleanup EXIT
 
@@ -125,6 +127,7 @@ CREATE TABLE statistics_meta (
   has_mean TINYINT NULL,
   has_sum TINYINT NULL,
   name VARCHAR(255) NULL,
+  mean_type SMALLINT NOT NULL DEFAULT 1,
   PRIMARY KEY (id)
 ) ENGINE=InnoDB;
 CREATE TABLE statistics (
@@ -197,6 +200,41 @@ podman run --rm --network "${NET}" \
     --mysql-host mysql --mysql-port 3306 \
     --mysql-user root --mysql-password "${MYSQL_PASSWORD}" \
     --ch-url http://clickhouse:8123 || status=$?
+if [ "${status}" -eq 0 ]; then
+  WORKDIR="$(mktemp -d)"
+  echo "=== reverse round-trip (MySQL export)"
+  podman run --rm --network "${NET}" \
+    -e PYTHONPATH=/src \
+    -e PYTHONDONTWRITEBYTECODE=1 \
+    -v "${ROOT}":/src:ro \
+    -v "${WORKDIR}":/work \
+    "${PY_IMAGE}" \
+    python /src/tests/integration_roundtrip_sql.py \
+      --target mysql --phase prepare \
+      --ch-url http://clickhouse:8123 \
+      --source-host mysql --source-port 3306 \
+      --source-user root --source-password "${MYSQL_PASSWORD}" \
+      --sql-path /work/export.sql || status=$?
+  if [ "${status}" -eq 0 ]; then
+    podman exec "${MYSQL_NAME}" mysql -h 127.0.0.1 -P 3306 --protocol=TCP \
+      -uroot -p"${MYSQL_PASSWORD}" \
+      -e "DROP DATABASE IF EXISTS exported; CREATE DATABASE exported CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;"
+    podman exec -i "${MYSQL_NAME}" mysql -h 127.0.0.1 -P 3306 --protocol=TCP \
+      -uroot -p"${MYSQL_PASSWORD}" --default-character-set=utf8mb4 \
+      exported < "${WORKDIR}/export.sql"
+    podman run --rm --network "${NET}" \
+      -e PYTHONPATH=/src \
+      -e PYTHONDONTWRITEBYTECODE=1 \
+      -v "${ROOT}":/src:ro \
+      -v "${WORKDIR}":/work \
+      "${PY_IMAGE}" \
+      bash -c 'pip install -q PyMySQL==1.1.2 >/dev/null && python /src/tests/integration_roundtrip_sql.py \
+        --target mysql --phase verify \
+        --source-host mysql --source-port 3306 \
+        --source-user root --source-password "'"${MYSQL_PASSWORD}"'" \
+        --source-database homeassistant --exported-database exported' || status=$?
+  fi
+fi
 if [ "${status}" -ne 0 ]; then
   echo "--- ClickHouse log (tail) ---" >&2
   podman logs "${CH_NAME}" 2>&1 | tail -40 >&2

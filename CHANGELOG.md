@@ -83,6 +83,19 @@ for example `2026.12.0.1` targets the HA 2026.12 series. See
   ClickHouse 25.8 end-to-end migration test
   (`scripts/run_migration_postgres_test.sh`, `POSTGRES MIGRATION OK`) plus unit
   tests.
+* ClickHouse → MySQL/PostgreSQL reverse exports
+  (`scripts/export_clickhouse_sql.py --target mysql|postgresql`) producing
+  atomic stock-HA schema-53 SQL dumps with generated DDL files
+  (`scripts/ha_mysql_schema.sql`, `scripts/ha_postgresql_schema.sql`),
+  `--dry-run`/`--overwrite` protection and PostgreSQL identity-sequence
+  synchronization. MySQL/PostgreSQL importers also preserve
+  `statistics_meta.mean_type` and circular `sin_state`/`cos_state` aggregates
+  for HA statistics imports.
+* Round-trip integration checks for MySQL and PostgreSQL
+  (`tests/integration_roundtrip_sql.py`, `ROUNDTRIP SQL OK`) wired into the
+  migration test scripts: source → ClickHouse → stock SQL dump → fresh target
+  DB, comparing counts, timestamp bounds, normalized states/events,
+  statistics metadata and hourly/5m rows.
 
 ### Fixed
 

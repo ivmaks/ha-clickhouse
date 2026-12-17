@@ -163,8 +163,8 @@ MV агрегируют **на каждый INSERT**: `minState/maxState/avgStat
 6. **At-least-once запись**: ретрай после таймаута может продублировать строки. История
    схлопывает одинаковые `(state, lu)` через `lagInFrame`, статистика от этого почти не
    страдает (сэмпл учитывается дважды).
-7. **`last_reported_ts`** и `old_state_id` не хранятся; обратный экспорт в SQLite их не
-   восстанавливает (см. [`docs/ru/known-issues.md`](docs/ru/known-issues.md)).
+7. **`last_reported_ts`** и `old_state_id` не хранятся; обратный экспорт в SQLite/MySQL/PostgreSQL
+   их не восстанавливает (см. [`docs/ru/known-issues.md`](docs/ru/known-issues.md)).
 8. **`purge` с `apply_filter`** — no-op: include/exclude применяется на записи.
 9. Приватные API HA (`recorder.core`, `recorder.history`, `recorder.statistics`) не имеют
    гарантий стабильности — после апгрейда HA прогоняйте тесты (§9).
@@ -383,7 +383,7 @@ backfill), поэтому `get_from_cache_threadsafe` в event loop не ход�
 ## 9. Тесты
 
 ```bash
-# 134 unit-теста, без Home Assistant и без ClickHouse
+# 141 unit-тест, без Home Assistant и без ClickHouse
 python3 -m unittest discover -s tests -t .
 
 # интеграционный тест: поднимает ClickHouse 25.8 + python:3.13-slim,
@@ -395,19 +395,19 @@ python3 -m unittest discover -s tests -t .
 ./scripts/run_ha_smoke.sh
 HA_IMAGE=ghcr.io/home-assistant/home-assistant:2026.11.2 ./scripts/run_ha_smoke.sh
 
-# миграционный тест: MySQL 8.4 -> ClickHouse через import_ha_mysql.py
-# (dry-run, resume/дедупликация чанка, rollup-only, cutoff'ы перекрытия)
+# миграционный тест: MySQL 8.4 -> ClickHouse -> MySQL reverse round-trip
+# (dry-run, resume/дедупликация чанка, rollup-only, cutoff'ы перекрытия + экспорт)
 ./scripts/run_migration_test.sh
 
 # миграционный тест: SQLite -> ClickHouse -> SQLite round-trip
 # (import: dry-run/resume/cutoffs; export: stock HA schema 53, сверка данных)
 ./scripts/run_migration_sqlite_test.sh
 
-# миграционный тест: PostgreSQL 16 -> ClickHouse через import_ha_postgres.py
+# миграционный тест: PostgreSQL 16 -> ClickHouse -> PostgreSQL reverse round-trip
 ./scripts/run_migration_postgres_test.sh
 ```
 
-Ожидаемый результат: `Ran 134 tests ... OK`, `INTEGRATION OK`, `read-path smoke OK`, `MIGRATION OK`, `POSTGRES MIGRATION OK`, `SQLITE MIGRATION OK` и `ROUNDTRIP OK`.
+Ожидаемый результат: `Ran 141 tests ... OK`, `INTEGRATION OK`, `read-path smoke OK`, `MIGRATION OK`, `POSTGRES MIGRATION OK`, `SQLITE MIGRATION OK`, `ROUNDTRIP OK` и `ROUNDTRIP SQL OK`.
 Для shim-варианта: `SMOKE_MODE=shim ./scripts/run_ha_smoke.sh` (тоже `read-path smoke OK`).
 
 ## 10. Проверка на реальном дампе (HA 2026.11.2, MySQL 8.4.6)
