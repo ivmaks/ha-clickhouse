@@ -11,6 +11,11 @@ for example `2026.12.0.1` targets the HA 2026.12 series. See
 
 ### Added
 
+* Schema versioning: `schema_version` table, `migrations.py` with ordered
+  forward migrations, automatic upgrade of legacy unversioned databases
+  (including the historical `mean_type`/`sin_state`/`cos_state` columns),
+  `initialized at vN` / `upgraded vN -> vM` logs and downgrade protection via
+  `SchemaVersionError`.
 * Safe MySQL migration in `scripts/import_ha_mysql.py`:
   `--dry-run` (source counts/bounds, target state, checkpoints, blocking
   errors), `--resume` with the `import_checkpoint` table and deterministic
@@ -36,6 +41,13 @@ for example `2026.12.0.1` targets the HA 2026.12 series. See
 
 * Migration docs (RU/EN) now describe checkpoints/resume, overlap cutoff
   boundaries, `--rollup-only` and `SHOW GRANTS`/`REVOKE` cleanup verification.
+* CI enforces the full Ruff rule set from `pyproject.toml` and
+  `ruff format --check`, runs the hassfest validation workflow and covers
+  HA 2026.12.0 in the smoke matrix. The ClickHouse integration and live HA
+  smoke jobs are required checks after passing on GitHub-hosted runners;
+  the new MySQL migration job stays best-effort until its first hosted run.
+* Schema versioning and migration behavior are documented in the live install
+  guide (RU/EN).
 
 ## [2026.12.0.2] - 2026-12-17
 

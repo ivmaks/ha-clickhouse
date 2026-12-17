@@ -129,9 +129,7 @@ class TestRender(unittest.TestCase):
         self.assertEqual([row["sum"] for row in rows], [0.0, 3.0, 4.0])
 
     def test_types_are_respected(self) -> None:
-        rows = _render(
-            self.temp, [bucket(10, 20.0, 21.0, mean=20.5)], {"mean", "min"}, None, []
-        )
+        rows = _render(self.temp, [bucket(10, 20.0, 21.0, mean=20.5)], {"mean", "min"}, None, [])
         self.assertEqual(set(rows[0]) - {"start", "end"}, {"mean", "min"})
 
     def test_unit_conversion_applies_to_sum(self) -> None:
@@ -157,11 +155,9 @@ class TestRender(unittest.TestCase):
 class TestImportChunking(unittest.TestCase):
     def test_bulk_import_is_split_by_month(self) -> None:
         rows = [
-            ("external:water", datetime(2026, month, 1, tzinfo=UTC), 1.0)
-            for month in range(1, 13)
+            ("external:water", datetime(2026, month, 1, tzinfo=UTC), 1.0) for month in range(1, 13)
         ] + [
-            ("external:water", datetime(2025, month, 1, tzinfo=UTC), 2.0)
-            for month in range(1, 13)
+            ("external:water", datetime(2025, month, 1, tzinfo=UTC), 2.0) for month in range(1, 13)
         ]
         chunks = _chunk_by_month(rows, 12)
         self.assertEqual(len(chunks), 2)
@@ -173,10 +169,7 @@ class TestImportChunking(unittest.TestCase):
         self.assertEqual(flattened, sorted(flattened, key=lambda row: row[1]))
 
     def test_short_import_is_one_batch(self) -> None:
-        rows = [
-            ("external:water", datetime(2026, 12, day, tzinfo=UTC), 1.0)
-            for day in range(1, 6)
-        ]
+        rows = [("external:water", datetime(2026, 12, day, tzinfo=UTC), 1.0) for day in range(1, 6)]
         self.assertEqual(len(_chunk_by_month(rows, 12)), 1)
 
 

@@ -33,9 +33,7 @@ CHANGELOG = ROOT / "CHANGELOG.md"
 def collect() -> dict[str, str]:
     """Return the version declared by every file that must carry it."""
     versions = {
-        str(path.relative_to(ROOT)): json.loads(path.read_text(encoding="utf-8"))[
-            "version"
-        ]
+        str(path.relative_to(ROOT)): json.loads(path.read_text(encoding="utf-8"))["version"]
         for path in MANIFESTS
     }
     versions[str(PYPROJECT.relative_to(ROOT))] = tomllib.loads(
@@ -58,8 +56,7 @@ def main() -> int:
 
     if len(set(versions.values())) != 1:
         errors.append(
-            "version mismatch: "
-            + ", ".join(f"{name}={value}" for name, value in versions.items())
+            "version mismatch: " + ", ".join(f"{name}={value}" for name, value in versions.items())
         )
     version = versions[str(PYPROJECT.relative_to(ROOT))]
 

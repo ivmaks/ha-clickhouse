@@ -103,9 +103,7 @@ def count(ch: ClickHouse, table: str) -> int:
 
 def test_dry_run_fresh(mig: Migration, ch_url: str) -> None:
     database = "hamig_dry"
-    proc = mig.run(
-        database, ["--dry-run", "--import-ha-statistics", "--state-chunk", "1"]
-    )
+    proc = mig.run(database, ["--dry-run", "--import-ha-statistics", "--state-chunk", "1"])
     try:
         report = parse_json(proc.stdout)
     except Exception as err:  # noqa: BLE001
@@ -124,11 +122,23 @@ def test_dry_run_fresh(mig: Migration, ch_url: str) -> None:
         == "0",
     )
     source = report.get("source_counts", {})
-    check("dry-run fresh: states count", source.get("states", {}).get("rows") == 4, str(source.get("states")))
-    check("dry-run fresh: events count", source.get("events", {}).get("rows") == 2, str(source.get("events")))
+    check(
+        "dry-run fresh: states count",
+        source.get("states", {}).get("rows") == 4,
+        str(source.get("states")),
+    )
+    check(
+        "dry-run fresh: events count",
+        source.get("events", {}).get("rows") == 2,
+        str(source.get("events")),
+    )
     check("dry-run fresh: states_meta", source.get("states_meta", {}).get("rows") == 2)
     check("dry-run fresh: statistics_meta", source.get("statistics_meta", {}).get("rows") == 1)
-    check("dry-run fresh: statistics", source.get("statistics", {}).get("rows") == 2, str(source.get("statistics")))
+    check(
+        "dry-run fresh: statistics",
+        source.get("statistics", {}).get("rows") == 2,
+        str(source.get("statistics")),
+    )
     check(
         "dry-run fresh: statistics_short_term",
         source.get("statistics_short_term", {}).get("rows") == 2,
@@ -165,11 +175,8 @@ def test_full_import_and_replay(mig: Migration, ch_url: str) -> None:
     ch = ClickHouse(ch_url, database)
     check(
         "import: state rows per entity",
-        scalar(ch, "SELECT count() FROM hamig.states WHERE entity_id = 'sensor.temp'")
-        == "3"
-        and scalar(
-            ch, "SELECT count() FROM hamig.states WHERE entity_id = 'binary_sensor.door'"
-        )
+        scalar(ch, "SELECT count() FROM hamig.states WHERE entity_id = 'sensor.temp'") == "3"
+        and scalar(ch, "SELECT count() FROM hamig.states WHERE entity_id = 'binary_sensor.door'")
         == "1",
     )
     check(
@@ -197,17 +204,13 @@ def test_full_import_and_replay(mig: Migration, ch_url: str) -> None:
     )
     check(
         "import: state_changed event excluded",
-        scalar(
-            ch, "SELECT count() FROM hamig.events WHERE event_type = 'state_changed'"
-        )
-        == "0",
+        scalar(ch, "SELECT count() FROM hamig.events WHERE event_type = 'state_changed'") == "0",
     )
     check(
         "import: custom event origin_idx",
         scalar(
             ch,
-            "SELECT count() FROM hamig.events "
-            "WHERE event_type = 'custom_event' AND origin_idx = 1",
+            "SELECT count() FROM hamig.events WHERE event_type = 'custom_event' AND origin_idx = 1",
         )
         == "1",
     )
@@ -224,8 +227,7 @@ def test_full_import_and_replay(mig: Migration, ch_url: str) -> None:
         {
             row[0]
             for row in ch.query(
-                "SELECT DISTINCT phase FROM hamig.import_checkpoint "
-                "WHERE source = {source:String}",
+                "SELECT DISTINCT phase FROM hamig.import_checkpoint WHERE source = {source:String}",
                 {"source": mig.source()},
             )
         }
@@ -271,10 +273,7 @@ def test_full_import_and_replay(mig: Migration, ch_url: str) -> None:
     check(
         "resume replay: no duplicate rows",
         count(ch, "states") == 4
-        and scalar(
-            ch, "SELECT count() FROM hamig.states WHERE entity_id = 'sensor.temp'"
-        )
-        == "3",
+        and scalar(ch, "SELECT count() FROM hamig.states WHERE entity_id = 'sensor.temp'") == "3",
     )
     check(
         "resume replay: completed phases skipped",
@@ -284,8 +283,7 @@ def test_full_import_and_replay(mig: Migration, ch_url: str) -> None:
     )
     check(
         "resume replay: events not rerun",
-        replay_phases.get("events", {}).get("chunks_run") == 0
-        and count(ch, "events") == 2,
+        replay_phases.get("events", {}).get("chunks_run") == 0 and count(ch, "events") == 2,
         str(replay_phases.get("events")),
     )
 
@@ -404,9 +402,7 @@ def test_overlap_cutoffs(mig: Migration, ch_url: str) -> None:
     proc = mig.run(database, ["--import-ha-statistics"], expect=2)
     check(
         "overlap: real import without cutoffs refused",
-        "already contains" in proc.stderr
-        and count(ch, "states") == 1
-        and count(ch, "events") == 1,
+        "already contains" in proc.stderr and count(ch, "states") == 1 and count(ch, "events") == 1,
         proc.stderr.strip(),
     )
 
@@ -449,8 +445,7 @@ def test_overlap_cutoffs(mig: Migration, ch_url: str) -> None:
             "overlap import: only rows before cutoff added",
             count(ch, "states") == 3
             and count(ch, "events") == 2
-            and scalar(ch, "SELECT count() FROM hamig_overlap.states WHERE state = '99.0'")
-            == "1"
+            and scalar(ch, "SELECT count() FROM hamig_overlap.states WHERE state = '99.0'") == "1"
             and scalar(
                 ch,
                 "SELECT count() FROM hamig_overlap.states "

@@ -30,9 +30,7 @@ CHANGELOG_MARKER = "## [Unreleased]\n"
 def run(*command: str) -> str:
     """Run a command from the repository root and return its stdout."""
     print("+", " ".join(command))
-    return subprocess.run(
-        command, cwd=ROOT, check=True, text=True, capture_output=True
-    ).stdout
+    return subprocess.run(command, cwd=ROOT, check=True, text=True, capture_output=True).stdout
 
 
 def git(*args: str) -> str:
@@ -75,9 +73,7 @@ def main() -> int:
     args = parser.parse_args()
 
     if not VERSION_RE.match(args.version):
-        raise SystemExit(
-            f"{args.version!r} does not match <year>.<month>.<patch>.<release>"
-        )
+        raise SystemExit(f"{args.version!r} does not match <year>.<month>.<patch>.<release>")
 
     if not args.dry_run:
         branch = git("rev-parse", "--abbrev-ref", "HEAD").strip()

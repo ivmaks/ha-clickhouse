@@ -135,7 +135,7 @@ def get_events(  # noqa: PLR0913
             SELECT entity_id, state, attributes, last_updated_ts,
                    context_id, context_user_id, context_parent_id
             FROM {storage.config.states_all_table}
-            WHERE {' AND '.join(state_where)}
+            WHERE {" AND ".join(state_where)}
             ORDER BY last_updated_ts
             LIMIT {{limit:UInt32}}
             """,
@@ -168,7 +168,7 @@ def get_events(  # noqa: PLR0913
         SELECT event_type, event_data, time_fired_ts,
                context_id, context_user_id, context_parent_id
         FROM {storage.config.events_table}
-        WHERE {' AND '.join(event_where)}
+        WHERE {" AND ".join(event_where)}
         ORDER BY time_fired_ts
         LIMIT {{limit:UInt32}}
         """,

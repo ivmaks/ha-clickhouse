@@ -121,9 +121,7 @@ class WebSocket:
         self._next_id = 1
 
     @classmethod
-    async def connect(
-        cls, session: aiohttp.ClientSession, base_url: str, token: str
-    ) -> WebSocket:
+    async def connect(cls, session: aiohttp.ClientSession, base_url: str, token: str) -> WebSocket:
         """Open and authenticate a websocket connection."""
         ws_url = base_url.replace("http://", "ws://").replace("https://", "wss://")
         ws_url = ws_url.rstrip("/") + "/api/websocket"
@@ -151,24 +149,18 @@ class WebSocket:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise TimeoutError(f"no result for {payload['type']}")
-            message = await asyncio.wait_for(
-                self._ws.receive_json(), timeout=remaining
-            )
+            message = await asyncio.wait_for(self._ws.receive_json(), timeout=remaining)
             if message.get("id") != msg_id:
                 continue
             if message.get("type") == "result":
                 if not message.get("success", True):
-                    raise RuntimeError(
-                        f"{payload['type']} failed: {message.get('error')}"
-                    )
+                    raise RuntimeError(f"{payload['type']} failed: {message.get('error')}")
                 return message.get("result")
             if message.get("type") == "event":
                 return message.get("event")
             raise RuntimeError(f"unexpected message for {payload['type']}: {message}")
 
-    async def call_event(
-        self, payload: dict[str, Any], timeout: float = 60
-    ) -> dict[str, Any]:
+    async def call_event(self, payload: dict[str, Any], timeout: float = 60) -> dict[str, Any]:
         """Send a streaming command and return its first event message."""
         msg_id = await self._send(payload)
         deadline = time.monotonic() + timeout
@@ -176,15 +168,11 @@ class WebSocket:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise TimeoutError(f"no event for {payload['type']}")
-            message = await asyncio.wait_for(
-                self._ws.receive_json(), timeout=remaining
-            )
+            message = await asyncio.wait_for(self._ws.receive_json(), timeout=remaining)
             if message.get("id") != msg_id:
                 continue
             if message.get("type") == "result" and not message.get("success", True):
-                raise RuntimeError(
-                    f"{payload['type']} failed: {message.get('error')}"
-                )
+                raise RuntimeError(f"{payload['type']} failed: {message.get('error')}")
             if message.get("type") == "event":
                 return message["event"]
 
@@ -236,11 +224,7 @@ async def trigger_changes(ws: WebSocket) -> datetime:
     while time.monotonic() < deadline:
         sensor = await get_state(ws, ENTITY_SENSOR)
         boolean = await get_state(ws, ENTITY_BOOLEAN)
-        if (
-            sensor is not None
-            and boolean is not None
-            and boolean.get("state") == "off"
-        ):
+        if sensor is not None and boolean is not None and boolean.get("state") == "off":
             try:
                 if float(sensor.get("state")) == 77.0:
                     return started
@@ -251,9 +235,7 @@ async def trigger_changes(ws: WebSocket) -> datetime:
     raise RuntimeError(f"test entities did not settle: {sensor}")
 
 
-async def wait_for_history(
-    ws: WebSocket, started: datetime
-) -> dict[str, Any]:
+async def wait_for_history(ws: WebSocket, started: datetime) -> dict[str, Any]:
     """Poll history/history_during_period until the test states are ingested."""
     deadline = time.monotonic() + 45
     last: Any = None
@@ -302,18 +284,14 @@ def fill_statistics(args: argparse.Namespace) -> None:
     )
     try:
         now = datetime.now(UTC)
-        bucket = now.replace(
-            minute=now.minute - now.minute % 5, second=0, microsecond=0
-        )
+        bucket = now.replace(minute=now.minute - now.minute % 5, second=0, microsecond=0)
         compute_bucket(storage, bucket)
         rollup_hour(storage, now.replace(minute=0, second=0, microsecond=0))
     finally:
         storage.close()
 
 
-async def async_ha_version(
-    session: aiohttp.ClientSession, base_url: str, token: str
-) -> str:
+async def async_ha_version(session: aiohttp.ClientSession, base_url: str, token: str) -> str:
     """Return the Home Assistant version from ``/api/config``."""
     async with session.get(
         f"{base_url}/api/config",
@@ -336,9 +314,7 @@ def version_at_least(version: str, major: int, minor: int) -> bool:
 async def run(args: argparse.Namespace) -> int:
     """Execute all smoke checks against a running HA instance."""
     async with aiohttp.ClientSession() as session:
-        token = await async_login(
-            session, args.url, args.username, args.password
-        )
+        token = await async_login(session, args.url, args.username, args.password)
         ha_version = await async_ha_version(session, args.url, token)
         print(f"HA {ha_version}: {args.url}")
         ws = await WebSocket.connect(session, args.url, token)
@@ -403,9 +379,7 @@ def check_history(history: Any) -> None:
     check(
         "history_compressed_shape",
         all(
-            {"s", "lu"} <= set(item)
-            and isinstance(item.get("lu"), (int, float))
-            for item in states
+            {"s", "lu"} <= set(item) and isinstance(item.get("lu"), (int, float)) for item in states
         ),
         json.dumps(states[:2], default=str)[:120],
     )
@@ -455,9 +429,7 @@ async def check_logbook(ws: WebSocket, started: datetime) -> None:
         f"{len(events) if isinstance(events, list) else type(events).__name__} entries",
     )
     if isinstance(events, list):
-        entity_entries = [
-            item for item in events if item.get("entity_id") == ENTITY_BOOLEAN
-        ]
+        entity_entries = [item for item in events if item.get("entity_id") == ENTITY_BOOLEAN]
         check(
             "logbook_state_changes",
             {"on", "off"} <= {item.get("state") for item in entity_entries},
@@ -468,8 +440,7 @@ async def check_logbook(ws: WebSocket, started: datetime) -> None:
             "logbook_entry_shape",
             bool(events)
             and all(
-                isinstance(item.get("when"), (int, float))
-                and isinstance(item.get("state"), str)
+                isinstance(item.get("when"), (int, float)) and isinstance(item.get("state"), str)
                 for item in entity_entries
             ),
             "when/state present",
@@ -501,8 +472,7 @@ async def check_logbook(ws: WebSocket, started: datetime) -> None:
         "logbook_action_calls",
         isinstance(actions, list)
         and any(
-            item.get("domain") == "input_boolean"
-            and item.get("service") == "turn_on"
+            item.get("domain") == "input_boolean" and item.get("service") == "turn_on"
             for item in actions
             if isinstance(item, dict)
         ),
@@ -530,19 +500,13 @@ async def check_statistics_meta(ws: WebSocket) -> None:
     while time.monotonic() < deadline:
         stats = await ws.call({"type": "recorder/list_statistic_ids"})
         if any(
-            item.get("statistic_id") == ENTITY_SENSOR
-            for item in stats
-            if isinstance(item, dict)
+            item.get("statistic_id") == ENTITY_SENSOR for item in stats if isinstance(item, dict)
         ):
             break
         await asyncio.sleep(1)
     check(
         "list_statistic_ids",
-        any(
-            item.get("statistic_id") == ENTITY_SENSOR
-            for item in stats
-            if isinstance(item, dict)
-        ),
+        any(item.get("statistic_id") == ENTITY_SENSOR for item in stats if isinstance(item, dict)),
         f"{len(stats)} statistics",
     )
 
@@ -567,8 +531,7 @@ async def check_statistics(ws: WebSocket, started: datetime) -> None:
             f"statistics_during_period[{period}]",
             bool(rows)
             and all(
-                isinstance(row.get("start"), (int, float))
-                and row.get("mean") is not None
+                isinstance(row.get("start"), (int, float)) and row.get("mean") is not None
                 for row in rows
             ),
             f"{len(rows)} rows, last mean={rows[-1].get('mean') if rows else None}",
@@ -577,9 +540,7 @@ async def check_statistics(ws: WebSocket, started: datetime) -> None:
 
 async def check_database_usage(ws: WebSocket) -> None:
     """Validate the 2026.12 recorder/database_usage adapter."""
-    usage = await ws.call(
-        {"type": "recorder/database_usage", "refresh": True}, timeout=120
-    )
+    usage = await ws.call({"type": "recorder/database_usage", "refresh": True}, timeout=120)
     check(
         "database_usage",
         isinstance(usage, dict)
@@ -595,8 +556,7 @@ async def check_database_usage(ws: WebSocket) -> None:
             for item in usage.get("statistics", [])
             if isinstance(item, dict)
         ),
-        f"{len(usage.get('tables', []))} tables, "
-        f"{usage.get('total_bytes', 0)} bytes"
+        f"{len(usage.get('tables', []))} tables, {usage.get('total_bytes', 0)} bytes"
         if isinstance(usage, dict)
         else type(usage).__name__,
     )

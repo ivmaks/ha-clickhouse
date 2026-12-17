@@ -44,9 +44,7 @@ class TestAttributes(unittest.TestCase):
 
         self.assertEqual(
             json.loads(
-                attributes_to_json(
-                    {"unit_of_measurement": "°C", "state_class": "measurement"}
-                )
+                attributes_to_json({"unit_of_measurement": "°C", "state_class": "measurement"})
             ),
             {"unit_of_measurement": "°C", "state_class": "measurement"},
         )

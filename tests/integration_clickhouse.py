@@ -49,14 +49,11 @@ from custom_components.recorder_clickhouse import (  # noqa: E402
     purge_api,
     statistics_api,
 )
+from custom_components.recorder_clickhouse import migrations as migrations_module  # noqa: E402
 from custom_components.recorder_clickhouse.client import ClickHouseStorage  # noqa: E402
-from custom_components.recorder_clickhouse.downsample import run_downsample  # noqa: E402
-from custom_components.recorder_clickhouse.statistics_job import (  # noqa: E402
-    compute_bucket,
-    rollup_day,
-    rollup_hour,
-)
 from custom_components.recorder_clickhouse.const import RecorderConfig  # noqa: E402
+from custom_components.recorder_clickhouse.downsample import run_downsample  # noqa: E402
+from custom_components.recorder_clickhouse.migrations import SchemaVersionError  # noqa: E402
 from custom_components.recorder_clickhouse.rows import (  # noqa: E402
     EVENT_COLUMNS,
     STATE_COLUMNS,
@@ -64,13 +61,17 @@ from custom_components.recorder_clickhouse.rows import (  # noqa: E402
     StateRow,
 )
 from custom_components.recorder_clickhouse.state_conv import to_state_num  # noqa: E402
+from custom_components.recorder_clickhouse.statistics_job import (  # noqa: E402
+    compute_bucket,
+    rollup_day,
+    rollup_hour,
+)
 
 # Must stay inside statistics_meta's 2-day backfill window, otherwise the
 # metadata table stays empty and the statistics buckets are not generated.
 T0 = datetime.now(UTC).replace(minute=0, second=0, microsecond=0) - timedelta(hours=26)
 ENERGY_ATTRS = (
-    '{"state_class": "total_increasing", "unit_of_measurement": "kWh",'
-    ' "friendly_name": "Energy"}'
+    '{"state_class": "total_increasing", "unit_of_measurement": "kWh", "friendly_name": "Energy"}'
 )
 
 
@@ -86,23 +87,91 @@ def state(entity: str, value: str, when: datetime, attrs: str = "{}") -> tuple:
     ).as_tuple()
 
 
+def check_schema_versions(port: int) -> None:
+    """Fresh install, legacy unversioned upgrade, forward migration and downgrade."""
+    config = RecorderConfig(port=port, database="ha_schema")
+    storage = ClickHouseStorage(config)
+    storage.ensure_schema()
+    version = storage.query("SELECT max(version) FROM ha_schema.schema_version")[0][0]
+    assert int(version) == migrations_module.SCHEMA_VERSION, version
+
+    # Simulate a database created before schema versioning: no version table,
+    # missing the columns that were added historically.
+    storage.execute("DROP TABLE ha_schema.schema_version")
+    for table, column in (
+        ("statistics_meta", "mean_type"),
+        ("statistics_5m", "sin_state"),
+        ("statistics_5m", "cos_state"),
+        ("statistics", "sin_state"),
+        ("statistics", "cos_state"),
+        ("statistics_daily", "sin_state"),
+        ("statistics_daily", "cos_state"),
+    ):
+        storage.execute(f"ALTER TABLE ha_schema.{table} DROP COLUMN IF EXISTS {column}")
+    upgraded = ClickHouseStorage(config)
+    upgraded.ensure_schema()
+    version = upgraded.query("SELECT max(version) FROM ha_schema.schema_version")[0][0]
+    assert int(version) == migrations_module.SCHEMA_VERSION, version
+    columns = {
+        row[0]
+        for row in upgraded.query("SELECT name FROM system.columns WHERE database = 'ha_schema'")
+    }
+    for column in ("mean_type", "sin_state", "cos_state"):
+        assert column in columns, columns
+
+    # Forward migration: pretend a newer release adds a column, then upgrade.
+    next_version = migrations_module.SCHEMA_VERSION + 1
+    test_migration = migrations_module.Migration(
+        version=next_version,
+        name="test-add-column",
+        statements=(
+            "ALTER TABLE ha.states ADD COLUMN IF NOT EXISTS test_migration_col UInt8 DEFAULT 0",
+        ),
+    )
+    old_version = migrations_module.SCHEMA_VERSION
+    old_migrations = migrations_module.MIGRATIONS
+    try:
+        migrations_module.SCHEMA_VERSION = next_version
+        migrations_module.MIGRATIONS = (*old_migrations, test_migration)
+        forward = ClickHouseStorage(config)
+        forward.ensure_schema()
+        version = forward.query("SELECT max(version) FROM ha_schema.schema_version")[0][0]
+        assert int(version) == next_version, version
+        state_columns = {
+            row[0]
+            for row in forward.query(
+                "SELECT name FROM system.columns WHERE database = 'ha_schema' AND table = 'states'"
+            )
+        }
+        assert "test_migration_col" in state_columns, state_columns
+    finally:
+        migrations_module.SCHEMA_VERSION = old_version
+        migrations_module.MIGRATIONS = old_migrations
+
+    # Downgrade protection: the database is now at v(next), code only knows v1.
+    rejected = ClickHouseStorage(config)
+    try:
+        rejected.ensure_schema()
+    except SchemaVersionError as err:
+        assert "newer than this version" in str(err), err
+    else:
+        raise AssertionError("expected SchemaVersionError for newer schema")
+
+
 def run(port: int) -> None:
+    check_schema_versions(port)
     config = RecorderConfig(port=port, database="ha")
     storage = ClickHouseStorage(config)
     storage.ensure_schema()
     hass = SimpleNamespace(data={"recorder_clickhouse_storage": storage})
 
-    tables = {
-        row[0]
-        for row in storage.query("SHOW TABLES FROM ha")
-    }
+    tables = {row[0] for row in storage.query("SHOW TABLES FROM ha")}
     assert "statistics_5m" in tables, tables
 
     indexes = [
         row[0]
         for row in storage.query(
-            "SELECT name FROM system.data_skipping_indices "
-            "WHERE database = 'ha' ORDER BY name"
+            "SELECT name FROM system.data_skipping_indices WHERE database = 'ha' ORDER BY name"
         )
     ]
     assert indexes == ["idx_import_end"], indexes
@@ -151,8 +220,7 @@ def run(port: int) -> None:
     buckets = [
         row[0]
         for row in storage.query(
-            f"SELECT DISTINCT toStartOfFiveMinute(last_updated_ts) "
-            f"FROM {config.states_table}"
+            f"SELECT DISTINCT toStartOfFiveMinute(last_updated_ts) FROM {config.states_table}"
         )
     ]
     for bucket in buckets:
@@ -219,15 +287,11 @@ def run(port: int) -> None:
     assert [row["change"] for row in daily] == [3.0, 1.0], daily
 
     # last states, events, logbook union
-    assert len(history_api.get_last_state_changes(hass, 2, "sensor.energy")[
-        "sensor.energy"
-    ]) == 2
-    assert history_api.get_events(hass, T0, T0 + timedelta(hours=1))[0][
-        "event_type"
-    ] == "call_service"
-    assert history_api.get_logbook_entries(
-        hass, T0, T0 + timedelta(hours=1), ["sensor.energy"]
+    assert len(history_api.get_last_state_changes(hass, 2, "sensor.energy")["sensor.energy"]) == 2
+    assert (
+        history_api.get_events(hass, T0, T0 + timedelta(hours=1))[0]["event_type"] == "call_service"
     )
+    assert history_api.get_logbook_entries(hass, T0, T0 + timedelta(hours=1), ["sensor.energy"])
 
     # last statistics + single point reduction
     last_stats = statistics_api.get_last_statistics(
@@ -311,9 +375,7 @@ def run(port: int) -> None:
     )
     assert remaining[0][0] == 0, remaining
 
-    purge_api.drop_old_partitions(
-        storage, table="states", cutoff=datetime(2027, 1, 1, tzinfo=UTC)
-    )
+    purge_api.drop_old_partitions(storage, table="states", cutoff=datetime(2027, 1, 1, tzinfo=UTC))
     assert storage.query(f"SELECT count() FROM {config.states_table}")[0][0] == 0
 
     print("INTEGRATION OK")

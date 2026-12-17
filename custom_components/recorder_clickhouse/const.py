@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, Final, Mapping
+from typing import Any, Final
 from urllib.parse import parse_qs, unquote, urlparse
 
 DOMAIN: Final = "recorder_clickhouse"
@@ -212,9 +213,7 @@ def parse_config(raw: Mapping[str, Any] | None) -> RecorderConfig:
 
     host = str(values.get("host", DEFAULT_HOST))
     database = str(values.get("database", DEFAULT_DATABASE))
-    if not database or not all(
-        part.isidentifier() for part in database.split(".")
-    ):
+    if not database or not all(part.isidentifier() for part in database.split(".")):
         raise ConfigError(f"Invalid ClickHouse database name: {database!r}")
 
     return RecorderConfig(
@@ -241,19 +240,17 @@ def parse_config(raw: Mapping[str, Any] | None) -> RecorderConfig:
             minimum=1,
         ),
         flush_interval=float(
-            _as_int(raw.get("commit_interval", ch_raw.get("flush_interval")), int(DEFAULT_FLUSH_INTERVAL), minimum=1)
+            _as_int(
+                raw.get("commit_interval", ch_raw.get("flush_interval")),
+                int(DEFAULT_FLUSH_INTERVAL),
+                minimum=1,
+            )
         ),
-        flush_max_rows=_as_int(
-            ch_raw.get("flush_max_rows"), DEFAULT_FLUSH_MAX_ROWS, minimum=1
-        ),
+        flush_max_rows=_as_int(ch_raw.get("flush_max_rows"), DEFAULT_FLUSH_MAX_ROWS, minimum=1),
         max_pending_rows=_as_int(
             ch_raw.get("max_pending_rows"), DEFAULT_MAX_PENDING_ROWS, minimum=1000
         ),
-        query_timeout=_as_int(
-            ch_raw.get("query_timeout"), DEFAULT_QUERY_TIMEOUT, minimum=1
-        ),
-        connect_timeout=_as_int(
-            ch_raw.get("connect_timeout"), DEFAULT_CONNECT_TIMEOUT, minimum=1
-        ),
+        query_timeout=_as_int(ch_raw.get("query_timeout"), DEFAULT_QUERY_TIMEOUT, minimum=1),
+        connect_timeout=_as_int(ch_raw.get("connect_timeout"), DEFAULT_CONNECT_TIMEOUT, minimum=1),
         async_insert=_as_bool(ch_raw.get("async_insert"), False),
     )

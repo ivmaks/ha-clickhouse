@@ -21,7 +21,7 @@ import argparse
 import difflib
 import shutil
 import sys
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 from pathlib import Path
 
 MARK_BEGIN = "# >>> recorder_clickhouse shim >>>"
@@ -102,9 +102,7 @@ def main() -> int:
         patched = (original[:start] + original[end:]).rstrip() + "\n"
         preview(target, original, patched)
         if args.apply:
-            backup = target.with_suffix(
-                f".py.clickhouse-backup-{datetime.now(UTC):%Y%m%dT%H%M%S}"
-            )
+            backup = target.with_suffix(f".py.clickhouse-backup-{datetime.now(UTC):%Y%m%dT%H%M%S}")
             shutil.copy2(target, backup)
             target.write_text(patched, encoding="utf-8")
             print(f"removed shim, backup: {backup}")
@@ -119,9 +117,7 @@ def main() -> int:
     patched = original.rstrip() + "\n\n" + BLOCK
     preview(target, original, patched)
     if args.apply:
-        backup = target.with_suffix(
-            f".py.clickhouse-backup-{datetime.now(UTC):%Y%m%dT%H%M%S}"
-        )
+        backup = target.with_suffix(f".py.clickhouse-backup-{datetime.now(UTC):%Y%m%dT%H%M%S}")
         shutil.copy2(target, backup)
         target.write_text(patched, encoding="utf-8")
         print(f"installed shim, backup: {backup}")

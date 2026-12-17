@@ -21,7 +21,9 @@ class FakeStorage:
         self.before = before
         self.sql: list[str] = []
 
-    def query(self, sql: str, parameters: Any = None, settings: Any = None) -> list[tuple[Any, ...]]:
+    def query(
+        self, sql: str, parameters: Any = None, settings: Any = None
+    ) -> list[tuple[Any, ...]]:
         self.sql.append(sql)
         if "LIMIT 1 BY entity_id" in sql:
             return self.before
@@ -90,9 +92,7 @@ class TestSignificantStates(unittest.TestCase):
         before = [state_row("climate.living", "heat", START.replace(hour=11))]
         rows = [
             (
-                *state_row(
-                    "climate.living", "heat", START, '{"temperature": 20}'
-                ),
+                *state_row("climate.living", "heat", START, '{"temperature": 20}'),
                 "heat",
                 "{}",
             )
@@ -135,9 +135,7 @@ class TestSignificantStates(unittest.TestCase):
 
     def test_empty_entity_list(self) -> None:
         storage = FakeStorage([], [])
-        self.assertEqual(
-            history_api.get_significant_states(hass_for(storage), START, END, []), {}
-        )
+        self.assertEqual(history_api.get_significant_states(hass_for(storage), START, END, []), {})
 
     def test_serialized_keeps_requested_order(self) -> None:
         before = [

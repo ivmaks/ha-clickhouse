@@ -62,9 +62,7 @@ class TestCheckpointHelpers(unittest.TestCase):
     def test_token_deterministic_and_scoped(self) -> None:
         first = imp.dedup_token("mysql:3306/ha", "states", 0, 100, None)
         self.assertEqual(first, imp.dedup_token("mysql:3306/ha", "states", 0, 100, None))
-        self.assertNotEqual(
-            first, imp.dedup_token("mysql:3306/ha", "states", 100, 200, None)
-        )
+        self.assertNotEqual(first, imp.dedup_token("mysql:3306/ha", "states", 100, 200, None))
         self.assertNotEqual(
             first,
             imp.dedup_token("mysql:3306/ha", "states", 0, 100, "2026-12-01"),
@@ -72,14 +70,10 @@ class TestCheckpointHelpers(unittest.TestCase):
         self.assertTrue(first.startswith("ha-imp-"))
 
     def test_fingerprint_tracks_cutoffs(self) -> None:
-        first = imp.fingerprint(
-            make_args(states_before=datetime(2026, 12, 1, tzinfo=UTC))
-        )
+        first = imp.fingerprint(make_args(states_before=datetime(2026, 12, 1, tzinfo=UTC)))
         self.assertEqual(first["states_before"], "2026-12-01T00:00:00+00:00")
         self.assertEqual(first["source"], "mysql.local:3306/homeassistant")
-        second = imp.fingerprint(
-            make_args(states_before=datetime(2026, 12, 2, tzinfo=UTC))
-        )
+        second = imp.fingerprint(make_args(states_before=datetime(2026, 12, 2, tzinfo=UTC)))
         self.assertNotEqual(first, second)
 
     def test_source_name(self) -> None:

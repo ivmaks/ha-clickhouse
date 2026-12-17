@@ -368,9 +368,7 @@ def compute_bucket(storage: Any, start: datetime) -> None:
         BUCKET_SQL.format(database=storage.config.database),
         {"start": start, "end": start + FIVE_MINUTES},
     )
-    storage.execute(
-        CARRY_SQL.format(database=storage.config.database), {"start": start}
-    )
+    storage.execute(CARRY_SQL.format(database=storage.config.database), {"start": start})
 
 
 def backfill_day(storage: Any, day: datetime) -> None:
@@ -391,9 +389,7 @@ def backfill_day(storage: Any, day: datetime) -> None:
 
 def rollup_hour(storage: Any, hour: datetime) -> None:
     hour = hour.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
-    storage.execute(
-        HOURLY_SQL.format(database=storage.config.database), {"hour": hour}
-    )
+    storage.execute(HOURLY_SQL.format(database=storage.config.database), {"hour": hour})
 
 
 def rollup_day(storage: Any, day: datetime) -> None:

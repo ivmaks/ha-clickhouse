@@ -9,15 +9,13 @@ inside the functions that actually need a running Home Assistant.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, TypeVar
-
-_F = TypeVar("_F", bound=Callable[..., Any])
+from typing import Any
 
 try:  # pragma: no cover - exercised only inside Home Assistant
     from homeassistant.core import callback as callback
 except ModuleNotFoundError:  # standalone mode (tests, tooling)
 
-    def callback(func: _F) -> _F:
+    def callback[F: Callable[..., Any]](func: F) -> F:
         """No-op replacement for ``homeassistant.core.callback``."""
         return func
 

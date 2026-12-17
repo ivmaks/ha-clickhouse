@@ -220,9 +220,7 @@ class BatchIngestor:
         try:
             while True:
                 try:
-                    await asyncio.wait_for(
-                        self._wake.wait(), timeout=self._config.flush_interval
-                    )
+                    await asyncio.wait_for(self._wake.wait(), timeout=self._config.flush_interval)
                 except TimeoutError:
                     pass
                 self._wake.clear()
@@ -322,9 +320,7 @@ class BatchIngestor:
             self._consecutive_failures = 0
             if states and self._on_states_flushed is not None:
                 try:
-                    self._on_states_flushed(
-                        min(row.last_updated_ts for row in states)
-                    )
+                    self._on_states_flushed(min(row.last_updated_ts for row in states))
                 except Exception:  # noqa: BLE001 - metadata hook must not break flush
                     _LOGGER.debug("on_states_flushed callback failed", exc_info=True)
             _LOGGER.debug(

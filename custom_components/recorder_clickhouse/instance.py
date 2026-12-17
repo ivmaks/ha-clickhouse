@@ -27,8 +27,8 @@ from .access import get_storage
 from .client import ClickHouseStorage
 from .const import DATA_INGESTOR, DATA_STORAGE, RecorderConfig, parse_config
 from .downsample import run_downsample
-from .statistics_job import run_statistics
 from .ingest import BatchIngestor
+from .migrations import SchemaVersionError
 from .purge_api import (
     apply_retention,
     purge_entity_data,
@@ -47,6 +47,7 @@ from .statistics_api import (
     import_statistics,
     update_statistics_metadata,
 )
+from .statistics_job import run_statistics
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -187,6 +188,14 @@ class ClickHouseRecorder:
                 await self.async_add_executor_job(backfill_statistics_meta, self.hass)
                 await self.async_add_executor_job(self.states_manager.refresh_oldest_ts)
                 break
+            except SchemaVersionError as err:
+                _LOGGER.error("Incompatible ClickHouse schema: %s", err)
+                self._set_db_connected(False)
+                if not self.async_db_ready.done():
+                    self.async_db_ready.set_result(False)
+                if self.async_db_connected is not None and not self.async_db_connected.done():
+                    self.async_db_connected.set_result(False)
+                return
             except Exception as err:  # noqa: BLE001 - connection bootstrap
                 _LOGGER.error(
                     "ClickHouse is not ready (attempt %s/%s): %s",
@@ -335,9 +344,7 @@ class ClickHouseRecorder:
         _LOGGER.info("ClickHouse recorder stopped")
 
     # -- executor ------------------------------------------------------------
-    def async_add_executor_job(
-        self, target: Any, *args: Any, **kwargs: Any
-    ) -> asyncio.Future[Any]:
+    def async_add_executor_job(self, target: Any, *args: Any, **kwargs: Any) -> asyncio.Future[Any]:
         """Submit ``target`` to the dedicated ClickHouse pool.
 
         Keeping ClickHouse queries out of HA's shared executor matters: a slow
@@ -347,14 +354,10 @@ class ClickHouseRecorder:
         """
         if self._pool is None:
             raise RuntimeError("recorder_clickhouse executor is shut down")
-        return self.hass.loop.run_in_executor(
-            self._pool, partial(target, *args, **kwargs)
-        )
+        return self.hass.loop.run_in_executor(self._pool, partial(target, *args, **kwargs))
 
     def get_session(self) -> Any:
-        raise RuntimeError(
-            "SQLAlchemy sessions are not available with the ClickHouse backend"
-        )
+        raise RuntimeError("SQLAlchemy sessions are not available with the ClickHouse backend")
 
     async def async_block_till_done(self) -> None:
         if self._ingestor is not None:
@@ -382,7 +385,9 @@ class ClickHouseRecorder:
         name = type(task).__name__
         if name == "PurgeTask":
             self._schedule(
-                self._async_purge(task.purge_before, task.repack, getattr(task, "apply_filter", False)),
+                self._async_purge(
+                    task.purge_before, task.repack, getattr(task, "apply_filter", False)
+                ),
                 "clickhouse_purge",
             )
         elif name == "PurgeEntitiesTask":
@@ -401,20 +406,14 @@ class ClickHouseRecorder:
     def _schedule(self, coro: Any, name: str) -> None:
         self.hass.async_create_background_task(coro, name=name, eager_start=True)
 
-    async def _async_purge(
-        self, purge_before: datetime, repack: bool, apply_filter: bool
-    ) -> None:
-        await self.async_add_executor_job(
-            purge_old_data, self, purge_before, repack, apply_filter
-        )
+    async def _async_purge(self, purge_before: datetime, repack: bool, apply_filter: bool) -> None:
+        await self.async_add_executor_job(purge_old_data, self, purge_before, repack, apply_filter)
 
     async def _async_purge_entities(self, entity_filter: Any, purge_before: datetime) -> None:
         entity_ids = await self.async_add_executor_job(
             _matching_entities, self.storage, entity_filter
         )
-        await self.async_add_executor_job(
-            purge_entity_data, self, entity_ids, purge_before
-        )
+        await self.async_add_executor_job(purge_entity_data, self, entity_ids, purge_before)
 
     # -- statistics mutation API used by recorder services / websocket --------
     def async_clear_statistics(
@@ -473,17 +472,13 @@ class ClickHouseRecorder:
     ) -> None:
         del unit_to_convert
         self._schedule(
-            self.async_add_executor_job(
-                import_statistics, self.hass, metadata, statistics
-            ),
+            self.async_add_executor_job(import_statistics, self.hass, metadata, statistics),
             "clickhouse_import_statistics",
         )
 
     def async_update_states_metadata(self, entity_id: str, new_entity_id: str) -> None:
         self._schedule(
-            self.async_add_executor_job(
-                rename_entity, self.storage, entity_id, new_entity_id
-            ),
+            self.async_add_executor_job(rename_entity, self.storage, entity_id, new_entity_id),
             "clickhouse_update_states_metadata",
         )
 
@@ -537,9 +532,7 @@ class _StatisticsMetaManager:
         del session
         return self._load(statistic_ids, statistic_type)
 
-    def get(
-        self, session: Any, statistic_id: str
-    ) -> tuple[int, dict[str, Any]] | None:
+    def get(self, session: Any, statistic_id: str) -> tuple[int, dict[str, Any]] | None:
         return self.get_many(session, statistic_ids={statistic_id}).get(statistic_id)
 
     # HA calls these during startup/repair; the overlay has no SQLAlchemy
@@ -591,9 +584,7 @@ class _StatesManager:
 
 
 def _matching_entities(storage: Any, entity_filter: Any) -> list[str]:
-    rows = storage.query(
-        f"SELECT DISTINCT entity_id FROM {storage.config.states_table}"
-    )
+    rows = storage.query(f"SELECT DISTINCT entity_id FROM {storage.config.states_table}")
     return [entity_id for (entity_id,) in rows if entity_filter(entity_id)]
 
 

@@ -16,7 +16,7 @@ class FakeHA:
     def __init__(self) -> None:
         self.saved: dict[str, types.ModuleType] = {}
 
-    def __enter__(self) -> "FakeHA":
+    def __enter__(self) -> FakeHA:
         def module(name: str, **attrs: object) -> types.ModuleType:
             mod = types.ModuleType(name)
             for key, value in attrs.items():
@@ -43,8 +43,7 @@ class FakeHA:
         def old_migration(_hass: object) -> bool:
             return True
 
-        class OldRecorder:
-            ...
+        class OldRecorder: ...
 
         self.old_recorder = OldRecorder
         recorder.Recorder = OldRecorder  # type: ignore[attr-defined]
@@ -58,9 +57,7 @@ class FakeHA:
             "homeassistant.components.recorder.statistics",
             statistics_during_period=old_statistics_during_period,
         )
-        purge = module(
-            "homeassistant.components.recorder.purge", purge_old_data=old_purge
-        )
+        purge = module("homeassistant.components.recorder.purge", purge_old_data=old_purge)
         core = module("homeassistant.components.recorder.core", Recorder=OldRecorder)
         util = module(
             "homeassistant.components.recorder.util",

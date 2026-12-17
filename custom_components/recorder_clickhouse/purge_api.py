@@ -124,9 +124,7 @@ def purge_old_data(
     """
     del events_batch_size, states_batch_size
     if apply_filter:
-        _LOGGER.debug(
-            "purge apply_filter is a no-op: recorder.exclude filtering happens at ingest"
-        )
+        _LOGGER.debug("purge apply_filter is a no-op: recorder.exclude filtering happens at ingest")
     storage = instance.storage
     cutoff = purge_before if purge_before.tzinfo else purge_before.replace(tzinfo=UTC)
     dropped = 0
@@ -157,8 +155,7 @@ def purge_entity_data(
 
     for table in (storage.config.states_table, storage.config.states_5m_table):
         storage.execute(
-            f"DELETE FROM {table} "
-            "WHERE entity_id IN {ids:Array(String)}" + time_clause,
+            f"DELETE FROM {table} WHERE entity_id IN {{ids:Array(String)}}" + time_clause,
             parameters=params,
             settings={"mutations_sync": 1},
         )

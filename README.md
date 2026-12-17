@@ -362,7 +362,7 @@ WHERE query_id = '<id>' AND type = 'QueryFinish';
 ## 9. Тесты
 
 ```bash
-# 77 unit-тестов, без Home Assistant и без ClickHouse
+# 87 unit-тестов, без Home Assistant и без ClickHouse
 python3 -m unittest discover -s tests -t .
 
 # интеграционный тест: поднимает ClickHouse 25.8 + python:3.13-slim,
@@ -379,7 +379,7 @@ HA_IMAGE=ghcr.io/home-assistant/home-assistant:2026.11.2 ./scripts/run_ha_smoke.
 ./scripts/run_migration_test.sh
 ```
 
-Ожидаемый результат: `Ran 77 tests ... OK`, `INTEGRATION OK`, `read-path smoke OK` и `MIGRATION OK`.
+Ожидаемый результат: `Ran 87 tests ... OK`, `INTEGRATION OK`, `read-path smoke OK` и `MIGRATION OK`.
 
 ## 10. Проверка на реальном дампе (HA 2026.11.2, MySQL 8.4.6)
 
@@ -524,6 +524,9 @@ Parity-срез на дампе (1 час, все id): 5m `min/state` — **0 р
   после мажорного апгрейда — прогнать тесты и проверить лог на `recorder_clickhouse`.
 * shim: `pip` перезаписывает `homeassistant/components/recorder/__init__.py`, поэтому после
   каждого апгрейда: `python scripts/install.py --apply` и рестарт.
+* схема ClickHouse обновляется автоматически при старте: `ensure_schema()` применяет
+  forward-миграции из `migrations.py` и фиксирует версию в `ha.schema_version`
+  (см. `docs/ru/install-live.md` §9.1).
 
 ## 13. Релизы
 

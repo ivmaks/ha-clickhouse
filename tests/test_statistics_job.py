@@ -52,13 +52,9 @@ class TestRunStatistics(unittest.TestCase):
     def test_watermark_prevents_recompute(self) -> None:
         last = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
         storage = FakeStorage(watermark=last)
-        result = run_statistics(
-            storage, now=datetime(2026, 12, 2, 12, 7, tzinfo=UTC)
-        )
+        result = run_statistics(storage, now=datetime(2026, 12, 2, 12, 7, tzinfo=UTC))
         self.assertEqual(result["buckets"], 0)
-        self.assertFalse(
-            any("leadInFrame" in sql for sql, _ in storage.executed)
-        )
+        self.assertFalse(any("leadInFrame" in sql for sql, _ in storage.executed))
 
 
 if __name__ == "__main__":

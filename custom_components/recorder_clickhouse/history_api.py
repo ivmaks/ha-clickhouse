@@ -26,9 +26,7 @@ _LOGGER = logging.getLogger(__name__)
 
 # Domains where an attributes-only change is a meaningful history entry
 # (same idea as HA's NEED_ATTRIBUTE_DOMAINS).
-ATTRIBUTE_SIGNIFICANT_DOMAINS = frozenset(
-    {"climate", "water_heater", "device_tracker"}
-)
+ATTRIBUTE_SIGNIFICANT_DOMAINS = frozenset({"climate", "water_heater", "device_tracker"})
 
 _STATE_SELECT = """
     entity_id,
@@ -119,7 +117,7 @@ def _fetch_states(
                lagInFrame(state) OVER w AS prev_state,
                lagInFrame(attributes) OVER w AS prev_attributes
         FROM {storage.config.states_all_table}
-        WHERE {' AND '.join(where)}
+        WHERE {" AND ".join(where)}
         WINDOW w AS (
             PARTITION BY entity_id
             ORDER BY last_updated_ts
@@ -152,7 +150,7 @@ def _fetch_state_before(
     sql = f"""
         SELECT {_STATE_SELECT}
         FROM {storage.config.states_all_table}
-        WHERE {' AND '.join(where)}
+        WHERE {" AND ".join(where)}
         ORDER BY last_updated_ts DESC
         LIMIT 1 BY entity_id
     """
@@ -163,9 +161,7 @@ def _fetch_state_before(
     return result
 
 
-def _is_change(
-    current: _HistoryRow, *, significant_changes_only: bool
-) -> bool:
+def _is_change(current: _HistoryRow, *, significant_changes_only: bool) -> bool:
     if current.prev_state is None:
         return True
     if current.row.state != current.prev_state:
@@ -223,11 +219,7 @@ def get_significant_states(
 
     storage = get_storage(hass)
     rows = _fetch_states(storage, start, end, entity_ids=entity_ids)
-    before = (
-        _fetch_state_before(storage, start, entity_ids)
-        if include_start_time_state
-        else {}
-    )
+    before = _fetch_state_before(storage, start, entity_ids) if include_start_time_state else {}
 
     grouped: dict[str, list[_HistoryRow]] = {}
     for item in rows:
@@ -254,17 +246,13 @@ def get_significant_states(
 
         if minimal_response:
             for item in entity_rows:
-                if not _is_change(
-                    item, significant_changes_only=significant_changes_only
-                ):
+                if not _is_change(item, significant_changes_only=significant_changes_only):
                     continue
                 if compressed_state_format:
                     payload = compressed_state(
                         item.row,
                         include_attributes=not no_attributes,
-                        attributes=(
-                            item.row.attributes_dict() if not no_attributes else None
-                        ),
+                        attributes=(item.row.attributes_dict() if not no_attributes else None),
                     )
                 else:
                     payload = _serialize(
@@ -394,9 +382,7 @@ def state_changes_during_period(
         for item in rows
     ]
     if include_start_time_state and not descending:
-        if start_row := _fetch_state_before(storage, start, [entity_id]).get(
-            entity_id
-        ):
+        if start_row := _fetch_state_before(storage, start, [entity_id]).get(entity_id):
             states.insert(
                 0,
                 _serialize(
@@ -456,7 +442,7 @@ def get_events(
         SELECT event_type, event_data, time_fired_ts, context_id,
                context_user_id, context_parent_id, origin_idx
         FROM {storage.config.events_table}
-        WHERE {' AND '.join(where)}
+        WHERE {" AND ".join(where)}
         ORDER BY time_fired_ts
         LIMIT {{limit:UInt32}}
         """,

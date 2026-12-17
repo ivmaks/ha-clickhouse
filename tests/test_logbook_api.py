@@ -15,9 +15,7 @@ CTX = "0123456789abcdef0123456789abcdef"
 
 class FakeStorage:
     def __init__(self) -> None:
-        self.config = SimpleNamespace(
-            states_all_table="ha.states_all", events_table="ha.events"
-        )
+        self.config = SimpleNamespace(states_all_table="ha.states_all", events_table="ha.events")
 
     def query(self, sql: str, parameters=None, settings=None):
         if "states_all" in sql:

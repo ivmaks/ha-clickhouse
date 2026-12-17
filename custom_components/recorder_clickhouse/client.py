@@ -14,7 +14,6 @@ the number of ClickHouse connections stays bounded.
 from __future__ import annotations
 
 import logging
-import re
 import threading
 import time
 from collections.abc import Callable, Iterable, Sequence
@@ -27,6 +26,12 @@ except ImportError:  # pragma: no cover
     clickhouse_connect = None  # type: ignore[assignment]
 
 from .const import RecorderConfig
+from .migrations import (
+    LEGACY_UNVERSIONED_STATEMENTS,
+    SCHEMA_VERSION,
+    pending_migrations,
+    render_schema,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -35,6 +40,8 @@ _T = TypeVar("_T")
 try:  # pragma: no cover - import shape differs between driver releases
     from clickhouse_connect.driver.exceptions import (
         ClickHouseError as _ClickHouseError,
+    )
+    from clickhouse_connect.driver.exceptions import (
         OperationalError as _OperationalError,
     )
 except ImportError:  # pragma: no cover
@@ -197,9 +204,7 @@ class ClickHouseStorage:
                 settings=insert_settings,
             )
         except (_ClickHouseError, OSError) as err:
-            raise ClickHouseError(
-                f"Insert into {table} failed ({len(data)} rows): {err}"
-            ) from err
+            raise ClickHouseError(f"Insert into {table} failed ({len(data)} rows): {err}") from err
 
     def insert_with_retry(
         self,
@@ -252,25 +257,74 @@ class ClickHouseStorage:
         applied by hand; the backend may point at any valid database name.
         """
         ddl = self._schema_path.read_text(encoding="utf-8")
-        database = self.config.database
-        if database == "ha":
-            return ddl
-        ddl = ddl.replace(
-            "CREATE DATABASE IF NOT EXISTS ha;",
-            f"CREATE DATABASE IF NOT EXISTS {database};",
+        return render_schema(ddl, self.config.database)
+
+    def schema_version(self) -> int:
+        """Return the applied schema version (0 when unversioned/absent)."""
+        tables = self.query(
+            "SELECT count() FROM system.tables "
+            "WHERE database = {database:String} AND name = 'schema_version'",
+            parameters={"database": self.config.database},
         )
-        ddl = re.sub(r"(?<![\w.])ha\.", f"{database}.", ddl)
-        return ddl.replace("Merge(ha,", f"Merge({database},")
+        if not tables or not int(tables[0][0]):
+            return 0
+        rows = self.query(f"SELECT max(version) FROM {self.config.database}.schema_version")
+        if not rows or rows[0][0] is None:
+            return 0
+        return int(rows[0][0])
+
+    def _record_schema_version(self, version: int, name: str) -> None:
+        self.insert(
+            f"{self.config.database}.schema_version",
+            ("version", "name"),
+            [(int(version), name)],
+        )
 
     def ensure_schema(self) -> None:
-        """Apply the DDL once per process (idempotent, IF NOT EXISTS)."""
+        """Create or migrate the schema to ``SCHEMA_VERSION``.
+
+        Fresh and pre-versioning databases receive the baseline schema and the
+        historical column additions, then pending migrations from
+        ``migrations.py`` are applied in order and recorded in
+        ``schema_version``.
+        """
         with self._schema_lock:
             if self._schema_ready:
                 return
-            statements = split_statements(self.load_schema())
-            _LOGGER.debug("Applying ClickHouse schema (%s statements)", len(statements))
-            for statement in statements:
-                self.execute(statement)
+            previous = self.schema_version()
+            fresh = previous == 0
+            if fresh:
+                statements = split_statements(self.load_schema())
+                _LOGGER.debug(
+                    "Applying ClickHouse baseline schema (%s statements)",
+                    len(statements),
+                )
+                for statement in statements:
+                    self.execute(statement)
+                for statement in LEGACY_UNVERSIONED_STATEMENTS:
+                    self.execute(render_schema(statement, self.config.database))
+                self._record_schema_version(1, "baseline")
+                previous = 1
+            pending = pending_migrations(previous)
+            for migration in pending:
+                _LOGGER.info(
+                    "Applying ClickHouse schema migration v%s (%s)",
+                    migration.version,
+                    migration.name,
+                )
+                for statement in migration.statements:
+                    self.execute(render_schema(statement, self.config.database))
+                self._record_schema_version(migration.version, migration.name)
+            if fresh:
+                _LOGGER.info("ClickHouse schema initialized at v%s", SCHEMA_VERSION)
+            elif pending:
+                _LOGGER.info(
+                    "ClickHouse schema upgraded v%s -> v%s",
+                    previous,
+                    SCHEMA_VERSION,
+                )
+            else:
+                _LOGGER.debug("ClickHouse schema v%s is up to date", previous)
             self._schema_ready = True
 
     def get_setting(self, name: str) -> str | None:

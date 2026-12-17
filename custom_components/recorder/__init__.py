@@ -25,7 +25,5 @@ _LOGGER = logging.getLogger(__name__)
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the ClickHouse recorder for the ``recorder:`` domain."""
     raw = dict(config.get("recorder") or {})
-    _LOGGER.warning(
-        "recorder is served by the ClickHouse backend (%s)", __name__
-    )
+    _LOGGER.warning("recorder is served by the ClickHouse backend (%s)", __name__)
     return await async_setup_backend(hass, raw)

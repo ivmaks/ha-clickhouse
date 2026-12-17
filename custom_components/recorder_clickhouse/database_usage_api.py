@@ -38,16 +38,14 @@ def get_database_usage(instance: Any) -> dict[str, Any]:
             "attributes_bytes": None,
         }
         for entity_id, states in storage.query(
-            f"SELECT entity_id, count() FROM {storage.config.states_all_table} "
-            "GROUP BY entity_id"
+            f"SELECT entity_id, count() FROM {storage.config.states_all_table} GROUP BY entity_id"
         )
     ]
 
     hourly = {
         entity_id: int(count)
         for entity_id, count in storage.query(
-            f"SELECT entity_id, count() FROM {storage.config.statistics_table} "
-            "GROUP BY entity_id"
+            f"SELECT entity_id, count() FROM {storage.config.statistics_table} GROUP BY entity_id"
         )
     }
     five_minute = {

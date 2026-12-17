@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from .client import ClickHouseStorage
 from .const import DATA_INGESTOR, DATA_STORAGE
 from .ingest import BatchIngestor
-from .client import ClickHouseStorage
 
 
 def get_storage(hass: Any) -> ClickHouseStorage:

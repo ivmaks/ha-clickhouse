@@ -22,7 +22,9 @@ jobs:
       - name: Install tooling
         run: pip install -r requirements_dev.txt
       - name: Lint
-        run: ruff check --select F,E9 .
+        run: ruff check .
+      - name: Format check
+        run: ruff format --check .
       - name: Version consistency
         run: python scripts/check_version.py
       - name: Unit tests
@@ -41,10 +43,8 @@ jobs:
         run: python scripts/check_version.py --tag "$GITHUB_REF_NAME"
 
   integration:
-    # Podman on hosted runners is best-effort; the integration test is the
-    # source of truth locally (`./scripts/run_integration_test.sh`).
+    # Verified green on GitHub-hosted Podman; now a required check.
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - name: Install Podman
@@ -54,14 +54,13 @@ jobs:
 
   ha-smoke:
     # Live read-path smoke on official HA images (History, Logbook, statistics,
-    # recorder/database_usage). Best-effort on hosted runners for now.
+    # recorder/database_usage). Verified green on GitHub-hosted Podman.
     runs-on: ubuntu-latest
-    continue-on-error: true
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        ha: ["2026.11.2", "2026.12.2"]
+        ha: ["2026.11.2", "2026.12.0", "2026.12.2"]
     steps:
       - uses: actions/checkout@v4
       - name: Install Podman
@@ -73,6 +72,7 @@ jobs:
 
   migration:
     # MySQL 8.4 -> ClickHouse migration test (dry-run, resume, cutoffs, rollup).
+    # Best-effort until the first green GitHub-hosted run (custom podman network).
     runs-on: ubuntu-latest
     continue-on-error: true
     timeout-minutes: 25

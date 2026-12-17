@@ -1,6 +1,10 @@
 -- =============================================================================
--- Home Assistant -> ClickHouse recorder schema, v1
+-- Home Assistant -> ClickHouse recorder schema, baseline v1
 -- Tested on ClickHouse 25.8 LTS (MergeTree / AggregatingMergeTree).
+--
+-- This file is the canonical latest schema for fresh installations.
+-- `ensure_schema()` records applied versions in `schema_version` and upgrades
+-- existing databases with `migrations.py`. Keep the two in sync.
 --
 -- Design notes
 --  * No dedup side tables (states_meta / state_attributes / event_types /
@@ -15,6 +19,19 @@
 -- =============================================================================
 
 CREATE DATABASE IF NOT EXISTS ha;
+
+-- -----------------------------------------------------------------------------
+-- 0. Schema version bookkeeping. `ensure_schema()` records every applied
+--    version here; baseline v1 is this file.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ha.schema_version
+(
+    version    UInt32,
+    applied_at DateTime64(3, 'UTC') DEFAULT now64(3),
+    name       String DEFAULT ''
+)
+ENGINE = ReplacingMergeTree(applied_at)
+ORDER BY version;
 
 -- -----------------------------------------------------------------------------
 -- 1. Raw states: one row per state write (attributes included).
@@ -283,12 +300,7 @@ ORDER BY (statistic_id, start, id);
 
 
 -- -----------------------------------------------------------------------------
--- 9. Idempotent migrations for installations created before v2.
+-- 9. Forward migrations and legacy upgrades live in `migrations.py`
+--    (`LEGACY_UNVERSIONED_STATEMENTS` brings pre-versioning databases to the
+--    baseline columns; `MIGRATIONS` holds versioned forward migrations).
 -- -----------------------------------------------------------------------------
-ALTER TABLE ha.statistics_meta ADD COLUMN IF NOT EXISTS mean_type UInt8 DEFAULT 1 AFTER has_sum;
-ALTER TABLE ha.statistics_5m   ADD COLUMN IF NOT EXISTS sin_state AggregateFunction(sum, Nullable(Float64)) AFTER sum_state;
-ALTER TABLE ha.statistics_5m   ADD COLUMN IF NOT EXISTS cos_state AggregateFunction(sum, Nullable(Float64)) AFTER sin_state;
-ALTER TABLE ha.statistics      ADD COLUMN IF NOT EXISTS sin_state AggregateFunction(sum, Nullable(Float64)) AFTER sum_state;
-ALTER TABLE ha.statistics      ADD COLUMN IF NOT EXISTS cos_state AggregateFunction(sum, Nullable(Float64)) AFTER sin_state;
-ALTER TABLE ha.statistics_daily ADD COLUMN IF NOT EXISTS sin_state AggregateFunction(sum, Nullable(Float64)) AFTER sum_state;
-ALTER TABLE ha.statistics_daily ADD COLUMN IF NOT EXISTS cos_state AggregateFunction(sum, Nullable(Float64)) AFTER sin_state;

@@ -73,9 +73,7 @@ def esc(value: str) -> str:
 
 
 class ClickHouse:
-    def __init__(
-        self, url: str, database: str, user: str = "default", password: str = ""
-    ) -> None:
+    def __init__(self, url: str, database: str, user: str = "default", password: str = "") -> None:
         self.url = url.rstrip("/")
         self.database = database
         self.headers: dict[str, str] = {}
@@ -103,9 +101,7 @@ class ClickHouse:
                 value = value.astimezone(UTC).strftime("%Y-%m-%d %H:%M:%S")
             query[f"param_{key}"] = str(value)
         url = f"{self.url}/?{urllib.parse.urlencode(query)}"
-        request = urllib.request.Request(
-            url, data=sql.encode("utf-8"), headers=self.headers
-        )
+        request = urllib.request.Request(url, data=sql.encode("utf-8"), headers=self.headers)
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 return response.read().decode("utf-8")
@@ -116,9 +112,7 @@ class ClickHouse:
     def scalar(self, sql: str, params: dict[str, Any] | None = None) -> str:
         return self.execute(sql, params).strip().split("\t")[0]
 
-    def query(
-        self, sql: str, params: dict[str, Any] | None = None
-    ) -> list[tuple[str, ...]]:
+    def query(self, sql: str, params: dict[str, Any] | None = None) -> list[tuple[str, ...]]:
         out = self.execute(sql, params)
         return [tuple(line.split("\t")) for line in out.splitlines() if line]
 
@@ -210,10 +204,7 @@ def stage(  # noqa: PLR0913
     ch: ClickHouse, name: str, columns: str, select: str
 ) -> None:
     ch.execute(f"DROP TABLE IF EXISTS {ch.database}.{name}")
-    ch.execute(
-        f"CREATE TABLE {ch.database}.{name} ({columns}) "
-        "ENGINE = MergeTree ORDER BY tuple()"
-    )
+    ch.execute(f"CREATE TABLE {ch.database}.{name} ({columns}) ENGINE = MergeTree ORDER BY tuple()")
     ch.execute(f"INSERT INTO {ch.database}.{name} {select}")
     print(
         f"  staged {name}: {ch.scalar(f'SELECT count() FROM {ch.database}.{name}')}",
@@ -270,9 +261,7 @@ def _to_float(value: Any) -> float | None:
 
 def dedup_token(source: str, phase: str, *parts: Any) -> str:
     """Deterministic insert_deduplication_token for one import chunk."""
-    payload = "|".join(
-        [source, phase, *("" if part is None else str(part) for part in parts)]
-    )
+    payload = "|".join([source, phase, *("" if part is None else str(part) for part in parts)])
     return "ha-imp-" + hashlib.sha256(payload.encode("utf-8")).hexdigest()[:40]
 
 
@@ -297,20 +286,26 @@ def fingerprint(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def database_exists(ch: ClickHouse) -> bool:
-    return ch.scalar(
-        "SELECT count() FROM system.databases WHERE name = {db:String}",
-        {"db": ch.database},
-    ) == "1"
+    return (
+        ch.scalar(
+            "SELECT count() FROM system.databases WHERE name = {db:String}",
+            {"db": ch.database},
+        )
+        == "1"
+    )
 
 
 def table_exists(ch: ClickHouse, table: str) -> bool:
     if not database_exists(ch):
         return False
-    return ch.scalar(
-        "SELECT count() FROM system.tables "
-        "WHERE database = {db:String} AND name = {table:String}",
-        {"db": ch.database, "table": table},
-    ) == "1"
+    return (
+        ch.scalar(
+            "SELECT count() FROM system.tables "
+            "WHERE database = {db:String} AND name = {table:String}",
+            {"db": ch.database, "table": table},
+        )
+        == "1"
+    )
 
 
 def table_count(ch: ClickHouse, table: str) -> int:
@@ -391,9 +386,7 @@ def load_checkpoint_phases(ch: ClickHouse, source: str) -> dict[str, tuple[int, 
     return phases
 
 
-def set_checkpoint(
-    ch: ClickHouse, source: str, phase: str, last_id: int, value: str = ""
-) -> None:
+def set_checkpoint(ch: ClickHouse, source: str, phase: str, last_id: int, value: str = "") -> None:
     ch.execute(
         f"INSERT INTO {ch.database}.{CHECKPOINT_TABLE} "
         "(source, phase, last_id, value) "
@@ -435,9 +428,7 @@ def enable_dedup(ch: ClickHouse, tables: list[str]) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _mysql_range(
-    ch: ClickHouse, sql: str, params: dict[str, Any] | None = None
-) -> dict[str, Any]:
+def _mysql_range(ch: ClickHouse, sql: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
     rows = ch.query(sql, params)
     row = rows[0] if rows else ("0", "", "")
     row = (*row, "", "", "") if len(row) < 3 else row
@@ -480,10 +471,7 @@ def mysql_source_report(
     )
     for table in ("states_meta", "statistics_meta"):
         report[table] = {
-            "rows": _to_int(
-                ch.scalar(f"SELECT count() FROM {mysql_table(args, table)}")
-            )
-            or 0
+            "rows": _to_int(ch.scalar(f"SELECT count() FROM {mysql_table(args, table)}")) or 0
         }
     for table in ("statistics", "statistics_short_term"):
         where = "start_ts >= {ha_min_ts:Float64}"
@@ -500,9 +488,7 @@ def mysql_source_report(
     return report
 
 
-def _blocking_phases(
-    args: argparse.Namespace, tables: dict[str, dict[str, Any]]
-) -> list[str]:
+def _blocking_phases(args: argparse.Namespace, tables: dict[str, dict[str, Any]]) -> list[str]:
     blocking: list[str] = []
     if not args.skip_states and tables["states"]["rows"] > 0 and args.states_before is None:
         blocking.append("states")
@@ -555,9 +541,7 @@ def preflight(
                     )
     else:
         if meta is not None:
-            errors.append(
-                f"import checkpoint for {source!r} exists; use --resume to continue it"
-            )
+            errors.append(f"import checkpoint for {source!r} exists; use --resume to continue it")
         else:
             blocking = _blocking_phases(args, tables)
             if blocking:
@@ -589,9 +573,7 @@ def rollup_missing_days(ch: ClickHouse, *, dry_run: bool = False) -> dict[str, A
         raise RuntimeError(
             f"tables {ch.database}.statistics and {ch.database}.statistics_daily are required"
         )
-    rows = ch.query(
-        f"SELECT DISTINCT toDate(hour) FROM {ch.database}.statistics ORDER BY 1"
-    )
+    rows = ch.query(f"SELECT DISTINCT toDate(hour) FROM {ch.database}.statistics ORDER BY 1")
     all_days = [row[0] for row in rows if row and row[0]]
     existing_rows = ch.query(
         f"SELECT DISTINCT toDate(day) FROM {ch.database}.statistics_daily ORDER BY 1"
@@ -766,9 +748,7 @@ def run_events_phase(
     if args.event_id_end:
         end_pk = args.event_id_end
     else:
-        end_pk = _to_int(
-            ch.scalar(f"SELECT max(event_id) FROM {mysql_table(args, 'events')}")
-        ) or 0
+        end_pk = _to_int(ch.scalar(f"SELECT max(event_id) FROM {mysql_table(args, 'events')}")) or 0
     cutoff = f", time_fired_ts < {_iso(args.events_before)}" if args.events_before else ""
     if end_pk <= 0:
         print("events: source has no events", flush=True)
@@ -863,8 +843,7 @@ def run_statistics_meta_phase(
     after = table_count(ch, "statistics_meta")
     elapsed = time.monotonic() - started
     print(
-        f"statistics_meta done: +{after - before} rows ({before} -> {after}) "
-        f"in {elapsed:.1f}s",
+        f"statistics_meta done: +{after - before} rows ({before} -> {after}) in {elapsed:.1f}s",
         flush=True,
     )
     return {
@@ -1050,9 +1029,7 @@ def run_import(  # noqa: PLR0915
 ) -> int:
     started = time.monotonic()
     source = source_name(args)
-    ha_min_ts = (
-        datetime.now(UTC) - timedelta(days=max(args.stats_days, 3650))
-    ).timestamp()
+    ha_min_ts = (datetime.now(UTC) - timedelta(days=max(args.stats_days, 3650))).timestamp()
 
     target_before = target_report(ch)
     checkpoint = load_checkpoint_phases(ch, source)
@@ -1102,21 +1079,16 @@ def run_import(  # noqa: PLR0915
             ch,
             "_stage_event_data",
             "data_id Nullable(Int64), shared_data String",
-            f"SELECT data_id, coalesce(shared_data, '') "
-            f"FROM {mysql_table(args, 'event_data')}",
+            f"SELECT data_id, coalesce(shared_data, '') FROM {mysql_table(args, 'event_data')}",
         )
 
-    summary_phases["statistics_meta"] = run_statistics_meta_phase(
-        ch, args, source, phases
-    )
+    summary_phases["statistics_meta"] = run_statistics_meta_phase(ch, args, source, phases)
     summary_phases["states"] = run_states_phase(ch, args, source, phases)
     summary_phases["events"] = run_events_phase(ch, args, source, phases)
     if args.stats_days:
         summary_phases["oracle_stats"] = run_oracle_stats(ch, args)
     if args.import_ha_statistics:
-        summary_phases.update(
-            run_ha_statistics_phase(ch, args, source, phases, ha_min_ts)
-        )
+        summary_phases.update(run_ha_statistics_phase(ch, args, source, phases, ha_min_ts))
         summary_phases["daily"] = rollup_missing_days(ch)
 
     if not args.keep_stage:
@@ -1165,14 +1137,10 @@ class _ChStorage:
         self._ch = ch
         self.config = SimpleNamespace(database=ch.database)
 
-    def execute(
-        self, sql: str, params: dict | None = None, settings: dict | None = None
-    ) -> None:
+    def execute(self, sql: str, params: dict | None = None, settings: dict | None = None) -> None:
         self._ch.execute(sql, params)
 
-    def query(
-        self, sql: str, params: dict | None = None, settings: dict | None = None
-    ):
+    def query(self, sql: str, params: dict | None = None, settings: dict | None = None):
         return self._ch.query(sql, params)
 
 
@@ -1284,9 +1252,7 @@ def main() -> int:
                         "mode": "schema-only",
                         "dry_run": True,
                         "database": args.database,
-                        "statements": len(
-                            _statements(_render_schema(schema, args.database))
-                        ),
+                        "statements": len(_statements(_render_schema(schema, args.database))),
                     },
                     indent=2,
                 )
@@ -1299,9 +1265,7 @@ def main() -> int:
     if args.rollup_only:
         return run_rollup_only(ch, args)
 
-    ha_min_ts = (
-        datetime.now(UTC) - timedelta(days=max(args.stats_days, 3650))
-    ).timestamp()
+    ha_min_ts = (datetime.now(UTC) - timedelta(days=max(args.stats_days, 3650))).timestamp()
     source = source_name(args)
     if args.dry_run:
         report = build_dry_run_report(ch, args, source, schema, ha_min_ts)

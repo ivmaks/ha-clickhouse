@@ -322,6 +322,29 @@ or the `sqlite` table function; column mapping is the same.
   ```
 * HA upgrade: overlay survives, shim must be reapplied.
 
+### 9.1 Schema versions and migrations
+
+The current schema version is stored in `ha.schema_version`:
+
+```sql
+SELECT max(version) FROM ha.schema_version;
+```
+
+On startup `ensure_schema()`:
+
+* applies the latest baseline schema and the historical column additions to a
+  fresh or legacy unversioned database, then records version `1`; log:
+  `ClickHouse schema initialized at vN`;
+* applies pending forward migrations from `migrations.py` in order to a
+  versioned database and records each version; log:
+  `ClickHouse schema upgraded vN -> vM`. Migrations are idempotent, so an
+  interrupted upgrade safely reruns on the next start;
+* rejects a database whose schema is newer than the installed code
+  (`SchemaVersionError`) to prevent downgrade corruption.
+
+Take a ClickHouse snapshot/backup before upgrading HA/backend across schema
+versions; no manual SQL upgrade steps are needed.
+
 ## 10. Troubleshooting
 
 | Symptom | Cause / fix |

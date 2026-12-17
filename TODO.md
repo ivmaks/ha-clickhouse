@@ -17,15 +17,15 @@ Roadmap to a public release. Items are ordered by priority; P0 blocks release.
 
 ### CI and compatibility
 
-- [ ] Add `hassfest` validation workflow.
+- [x] Add `hassfest` validation workflow.
 - [ ] Add HACS validation workflow.
-- [ ] Make the integration smoke test a required CI job; remove
+- [x] Make the integration smoke test a required CI job; remove
       `continue-on-error` from the ClickHouse test.
 - [ ] Add real HA smoke tests for supported versions (at least 2026.11.2 and
       2026.12.0) with overlay and shim.
 - [ ] Test Python 3.13 and 3.14 in CI.
-- [ ] Enforce the full Ruff rule set from `pyproject.toml`, not only `F,E9`.
-- [ ] Add `ruff format --check` or an equivalent formatting gate.
+- [x] Enforce the full Ruff rule set from `pyproject.toml`, not only `F,E9`.
+- [x] Add `ruff format --check` or an equivalent formatting gate.
 
 ### Migration safety
 
@@ -81,7 +81,7 @@ Roadmap to a public release. Items are ordered by priority; P0 blocks release.
 - [ ] Cache `statistics_meta` asynchronously instead of always returning a
       cache miss.
 - [ ] Audit every `statistics_meta_manager` call for event-loop safety.
-- [ ] Add schema versioning and forward migrations for `schema.sql`.
+- [x] Add schema versioning and forward migrations for `schema.sql`.
 - [ ] Add tests for `get_significant_states_serialized` output shape against HA.
 - [ ] Add tests for `_StatisticsMetaManager` and the 2026.12 adapters.
 - [ ] Add tests for overlay and shim installation on a real HA container.

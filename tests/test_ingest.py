@@ -152,9 +152,7 @@ class TestIngest(unittest.TestCase):
             last_changed=self.now,
         )
         ingestor._handle_event(FakeEvent("state_changed", data={"new_state": changed}))
-        ingestor._handle_event(
-            FakeEvent("state_changed", data={"new_state": unchanged})
-        )
+        ingestor._handle_event(FakeEvent("state_changed", data={"new_state": unchanged}))
         asyncio.run(ingestor.async_flush())
         rows = next(rows for table, rows in self.storage.batches if table == "ha.states")
         # index 5 is last_changed_ts: NULL means "changed now"
@@ -195,11 +193,7 @@ class TestIngest(unittest.TestCase):
             ingestor._handle_event(
                 FakeEvent(
                     "state_changed",
-                    data={
-                        "new_state": FakeState(
-                            f"sensor.{index}", "1", when=self.now
-                        )
-                    },
+                    data={"new_state": FakeState(f"sensor.{index}", "1", when=self.now)},
                 )
             )
         self.assertLessEqual(ingestor.backlog, 1000)
@@ -207,9 +201,7 @@ class TestIngest(unittest.TestCase):
 
     def test_states_flushed_callback_receives_oldest_ts(self) -> None:
         seen: list[datetime] = []
-        ingestor = make_ingestor(
-            self.storage, on_states_flushed=seen.append
-        )
+        ingestor = make_ingestor(self.storage, on_states_flushed=seen.append)
         later = self.now + timedelta(seconds=5)
         ingestor._handle_event(
             FakeEvent(

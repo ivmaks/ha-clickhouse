@@ -46,9 +46,7 @@ def _count(storage: Any, table: str) -> int:
     return int(storage.query(f"SELECT count() FROM {table}")[0][0])
 
 
-def run_downsample(
-    storage: Any, *, after_days: int, now: datetime | None = None
-) -> dict[str, Any]:
+def run_downsample(storage: Any, *, after_days: int, now: datetime | None = None) -> dict[str, Any]:
     """Aggregate raw states older than ``after_days`` and drop those partitions."""
     cutoff = (now or datetime.now(UTC)) - timedelta(days=max(after_days, 0))
     before = _count(storage, storage.config.states_5m_table)

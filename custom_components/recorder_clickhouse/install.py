@@ -204,9 +204,7 @@ def _capture_recorder_config(recorder_module: Any) -> None:
         return
 
     async def _async_setup(hass: Any, config: Any) -> Any:
-        hass.data["recorder_clickhouse_raw_config"] = dict(
-            config.get("recorder") or {}
-        )
+        hass.data["recorder_clickhouse_raw_config"] = dict(config.get("recorder") or {})
         return await original(hass, config)
 
     _async_setup._recorder_clickhouse = True  # type: ignore[attr-defined]
@@ -218,10 +216,7 @@ def _rebind(mapping: dict[int, Any]) -> None:
     for module_name, module in list(sys.modules.items()):
         if module is None:
             continue
-        if not (
-            module_name.startswith(_REBIND_PREFIXES)
-            or module_name in _REBIND_EXTRA
-        ):
+        if not (module_name.startswith(_REBIND_PREFIXES) or module_name in _REBIND_EXTRA):
             continue
         if module_name.startswith("custom_components."):
             continue

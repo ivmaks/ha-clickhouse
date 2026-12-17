@@ -32,8 +32,7 @@ async def async_setup(hass: Any, config: dict[str, Any]) -> bool:
     raw = config.get(DOMAIN) or {}
     if not raw:
         _LOGGER.error(
-            "Add a `%s:` block to configuration.yaml or use the "
-            "custom_components/recorder overlay",
+            "Add a `%s:` block to configuration.yaml or use the custom_components/recorder overlay",
             DOMAIN,
         )
         return False

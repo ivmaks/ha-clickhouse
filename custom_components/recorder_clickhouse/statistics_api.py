@@ -41,9 +41,7 @@ _LOGGER = logging.getLogger(__name__)
 Period = Literal["5minute", "hour", "day", "week", "month", "year"]
 StatisticType = Literal["change", "last_reset", "max", "mean", "min", "state", "sum"]
 
-PERIODS: frozenset[str] = frozenset(
-    {"5minute", "hour", "day", "week", "month", "year"}
-)
+PERIODS: frozenset[str] = frozenset({"5minute", "hour", "day", "week", "month", "year"})
 ALL_TYPES: frozenset[str] = frozenset(
     {"change", "last_reset", "max", "mean", "min", "state", "sum"}
 )
@@ -134,8 +132,7 @@ def load_meta(
         where = "WHERE statistic_id IN {ids:Array(String)}"
         parameters = {"ids": list(statistic_ids)}
     rows = storage.query(
-        f"SELECT {_meta_columns()} FROM {storage.config.statistics_meta_table} "
-        f"FINAL {where}",
+        f"SELECT {_meta_columns()} FROM {storage.config.statistics_meta_table} FINAL {where}",
         parameters=parameters,
     )
     meta: dict[str, StatisticsMetaRow] = {}
@@ -175,9 +172,7 @@ def _mean_type(has_mean: bool) -> int:
             StatisticMeanType,
         )
 
-        return int(
-            StatisticMeanType.ARITHMETIC if has_mean else StatisticMeanType.NONE
-        )
+        return int(StatisticMeanType.ARITHMETIC if has_mean else StatisticMeanType.NONE)
     except (ImportError, AttributeError):
         return 1 if has_mean else 0
 
@@ -188,16 +183,12 @@ def _display_unit(hass: Any, meta: StatisticsMetaRow) -> str | None:
             get_display_unit,
         )
 
-        return get_display_unit(
-            hass, meta.statistic_id, meta.unit_class, meta.unit_of_measurement
-        )
+        return get_display_unit(hass, meta.statistic_id, meta.unit_class, meta.unit_of_measurement)
     except (ImportError, AttributeError):
         return meta.unit_of_measurement
 
 
-def _unit_converter(
-    meta: StatisticsMetaRow, units: Mapping[str, str] | None
-) -> Any:
+def _unit_converter(meta: StatisticsMetaRow, units: Mapping[str, str] | None) -> Any:
     """Converter from the stored unit to the unit requested by the frontend."""
     if not units or meta.unit_of_measurement is None:
         return None
@@ -289,9 +280,7 @@ def get_metadata_with_session(instance: Any, session: Any, **kwargs: Any) -> dic
 def _period_start(period: str, moment: datetime) -> datetime:
     moment = ensure_utc(moment)
     if period == "5minute":
-        return moment.replace(
-            minute=moment.minute - moment.minute % 5, second=0, microsecond=0
-        )
+        return moment.replace(minute=moment.minute - moment.minute % 5, second=0, microsecond=0)
     if period == "hour":
         return moment.replace(minute=0, second=0, microsecond=0)
     if period == "day":
@@ -300,13 +289,9 @@ def _period_start(period: str, moment: datetime) -> datetime:
         midnight = moment.replace(hour=0, minute=0, second=0, microsecond=0)
         return midnight - timedelta(days=midnight.weekday())
     if period == "month":
-        return moment.replace(
-            day=1, hour=0, minute=0, second=0, microsecond=0
-        )
+        return moment.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     if period == "year":
-        return moment.replace(
-            month=1, day=1, hour=0, minute=0, second=0, microsecond=0
-        )
+        return moment.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
     raise ValueError(f"Unsupported period: {period}")
 
 
@@ -433,9 +418,7 @@ def _query_5min(
     )
 
 
-def _hourly_buckets(
-    rows: Iterable[tuple[Any, ...]], period: str
-) -> dict[str, list[_Bucket]]:
+def _hourly_buckets(rows: Iterable[tuple[Any, ...]], period: str) -> dict[str, list[_Bucket]]:
     grouped: dict[str, list[_Bucket]] = defaultdict(list)
     for entity_id, hour, mn, mx, mean, sample_sum, n, first, last, sin_sum, cos_sum in rows:
         bucket_start = _period_start(period, ensure_utc(hour))
@@ -456,9 +439,7 @@ def _hourly_buckets(
     return grouped
 
 
-def _daily_buckets(
-    rows: Iterable[tuple[Any, ...]], period: str
-) -> dict[str, list[_Bucket]]:
+def _daily_buckets(rows: Iterable[tuple[Any, ...]], period: str) -> dict[str, list[_Bucket]]:
     grouped: dict[str, list[_Bucket]] = defaultdict(list)
     index: dict[tuple[str, datetime], _Bucket] = {}
     for entity_id, day, mn, mx, sample_sum, n, first, last, sin_sum, cos_sum in rows:
@@ -467,9 +448,7 @@ def _daily_buckets(
         key = (entity_id, bucket_start)
         bucket = index.get(key)
         if bucket is None:
-            bucket = _Bucket(
-                start=bucket_start, end=_period_end(period, bucket_start)
-            )
+            bucket = _Bucket(start=bucket_start, end=_period_end(period, bucket_start))
             index[key] = bucket
             grouped[entity_id].append(bucket)
         # `absorb` keeps the first non-null `first` and the latest `last`;
@@ -580,9 +559,7 @@ def _render(
                 row["last_reset"] = epoch(bucket.start)
             if "sum" in types:
                 offset = sum(
-                    delta_value
-                    for start_ts, delta_value in adjustments
-                    if start_ts <= bucket.start
+                    delta_value for start_ts, delta_value in adjustments if start_ts <= bucket.start
                 )
                 # Unit converters are linear scalings, so sum/change convert
                 # with the same function as the sample values.
@@ -609,9 +586,7 @@ def _recorder_statistics(
 ) -> list[dict[str, Any]]:
     ids = [meta.statistic_id]
     if period == "5minute":
-        buckets = _hourly_buckets(_query_5min(storage, ids, start, end), period)[
-            meta.statistic_id
-        ]
+        buckets = _hourly_buckets(_query_5min(storage, ids, start, end), period)[meta.statistic_id]
     elif period == "hour":
         buckets = _hourly_buckets(_query_hourly(storage, ids, start, end), period)[
             meta.statistic_id
@@ -723,9 +698,7 @@ def statistics_during_period(
 
     result: dict[str, list[dict[str, Any]]] = {}
     if recorder_meta:
-        adjustments = _load_adjustments(
-            storage, [item.statistic_id for item in recorder_meta], end
-        )
+        adjustments = _load_adjustments(storage, [item.statistic_id for item in recorder_meta], end)
         for item in recorder_meta:
             rows = _recorder_statistics(
                 storage,
@@ -740,11 +713,7 @@ def statistics_during_period(
             if rows:
                 result[item.statistic_id] = rows
     if imported_ids:
-        result.update(
-            _imported_statistics(
-                storage, imported_ids, start, end, requested_types
-            )
-        )
+        result.update(_imported_statistics(storage, imported_ids, start, end, requested_types))
     return result
 
 
@@ -786,9 +755,7 @@ def statistic_during_period(
         maximum = [row["max"] for row in rows if row.get("max") is not None]
         result["max"] = max(maximum) if maximum else None
     if "mean" in requested:
-        result["mean"] = (
-            sum(row["mean"] for row in values) / len(values) if values else None
-        )
+        result["mean"] = sum(row["mean"] for row in values) / len(values) if values else None
     if "change" in requested:
         result["change"] = sum(row.get("change", 0.0) for row in rows)
     return result
@@ -824,9 +791,9 @@ def get_last_statistics(
         return {}
     hours = sorted(ensure_utc(row[0]) for row in buckets)
     end = hours[-1] + timedelta(hours=1)
-    rows = statistics_during_period(
-        hass, hours[0], end, {statistic_id}, "hour", None, types
-    ).get(statistic_id, [])
+    rows = statistics_during_period(hass, hours[0], end, {statistic_id}, "hour", None, types).get(
+        statistic_id, []
+    )
     return _wrap_single(statistic_id, rows[-number_of_stats:])
 
 
@@ -843,15 +810,13 @@ def get_last_short_term_statistics(
     start = end - timedelta(minutes=5 * max(number_of_stats, 1))
     return _wrap_single(
         statistic_id,
-        statistics_during_period(
-            hass, start, end, {statistic_id}, "5minute", None, types
-        ).get(statistic_id, []),
+        statistics_during_period(hass, start, end, {statistic_id}, "5minute", None, types).get(
+            statistic_id, []
+        ),
     )
 
 
-def _wrap_single(
-    statistic_id: str, rows: list[dict[str, Any]]
-) -> dict[str, list[dict[str, Any]]]:
+def _wrap_single(statistic_id: str, rows: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
     return {statistic_id: rows} if rows else {}
 
 
@@ -1064,9 +1029,7 @@ def update_statistics_metadata(
                 if new_unit_of_measurement is not None
                 else meta.unit_of_measurement
             ),
-            unit_class=(
-                new_unit_class if new_unit_class is not None else meta.unit_class
-            ),
+            unit_class=(new_unit_class if new_unit_class is not None else meta.unit_class),
             has_mean=meta.has_mean,
             has_sum=meta.has_sum,
             name=meta.name,

@@ -48,9 +48,7 @@ class TestAsyncInsertCheck(unittest.TestCase):
         self.assertIn("async_insert is disabled", logs.output[0])
 
     def test_no_warning_when_server_enables_it(self) -> None:
-        with self.assertNoLogs(
-            "custom_components.recorder_clickhouse.instance", level="WARNING"
-        ):
+        with self.assertNoLogs("custom_components.recorder_clickhouse.instance", level="WARNING"):
             self.make("1")._check_async_insert()
 
     def test_warns_when_wait_is_zero(self) -> None:
