@@ -86,6 +86,7 @@ python3 -m unittest discover -s tests -t .
 ./scripts/run_ha_smoke.sh          # live read-path smoke on official HA image
 HA_IMAGE=ghcr.io/home-assistant/home-assistant:2026.11.2 ./scripts/run_ha_smoke.sh
 ./scripts/run_migration_test.sh    # MySQL 8.4 -> ClickHouse migration test
+./scripts/run_migration_sqlite_test.sh  # SQLite -> ClickHouse migration test
 ```
 
 ## Releases

@@ -296,8 +296,23 @@ FROM system.parts WHERE database='ha' AND active GROUP BY table;
 - Не храните пароли в `configuration.yaml`; используйте `!secret` и
   `secrets.yaml` с ограниченными правами.
 
-Для SQLite: `sqlite3` → TSV/CSV → `clickhouse-client --query "INSERT ... FORMAT TSV"`
-или `sqlite` table function; схема колонок та же.
+Для SQLite (дефолтная БД HA, `home-assistant_v2.db`) используйте
+`scripts/import_ha_sqlite.py`: он читает файл read-only через stdlib `sqlite3`
+и пишет в ClickHouse по HTTP батчами. Поддерживаются те же
+`--dry-run`, `--resume` + `import_checkpoint`, идемпотентные чанки
+(`insert_deduplication_token`), `--states-before/--events-before/--statistics-before`,
+`--import-ha-statistics`, `--rollup-only`, `--no-ttl` и `--ch-password-file`:
+
+```bash
+python3 scripts/import_ha_sqlite.py \
+  --sqlite-path /config/home-assistant_v2.db \
+  --ch-url http://127.0.0.1:8124 \
+  --ch-user ha --ch-password-file /run/secrets/ch_ha \
+  --chunk-size 50000 --import-ha-statistics --no-ttl
+```
+
+Перед запуском можно прогнать `--dry-run` с теми же флагами. Ручной
+`sqlite3` → TSV/CSV остаётся запасным вариантом; схема колонок та же.
 
 ## 8. Откат
 

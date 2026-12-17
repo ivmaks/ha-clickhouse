@@ -81,3 +81,15 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y podman
       - name: MySQL -> ClickHouse migration test
         run: ./scripts/run_migration_test.sh
+
+  migration-sqlite:
+    # SQLite -> ClickHouse migration test (dry-run, resume, cutoffs, rollup).
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Podman
+        run: sudo apt-get update && sudo apt-get install -y podman
+      - name: SQLite -> ClickHouse migration test
+        run: ./scripts/run_migration_sqlite_test.sh

@@ -11,6 +11,14 @@ for example `2026.12.0.1` targets the HA 2026.12 series. See
 
 ### Added
 
+* SQLite → ClickHouse importer `scripts/import_ha_sqlite.py`: reads HA
+  `home-assistant_v2.db` read-only through stdlib `sqlite3`, writes TSV batches
+  over ClickHouse HTTP, and supports `--dry-run`, `--resume` with idempotent
+  dedup-token chunks, overlap cutoffs, `--import-ha-statistics`, `--rollup-only`,
+  `--schema-only`, `--skip-states/--skip-events` and JSON progress summaries.
+* SQLite migration integration test (`scripts/run_migration_sqlite_test.sh`,
+  `tests/integration_migration_sqlite.py`) and helper unit tests; CI job
+  `migration-sqlite`.
 * Observability: `recorder_clickhouse/status` admin websocket command
   (sanitized config, schema version, ingestor backlog/flush/error counters,
   metadata cache stats, ClickHouse latency and table rows/bytes/parts) plus

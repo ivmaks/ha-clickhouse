@@ -293,8 +293,23 @@ anyway.
 - Never store passwords in `configuration.yaml`; use `!secret` and a
   `secrets.yaml` with restricted permissions.
 
-SQLite: `sqlite3` → TSV/CSV → `clickhouse-client --query "INSERT ... FORMAT TSV"`
-or the `sqlite` table function; column mapping is the same.
+For SQLite (the default HA database, `home-assistant_v2.db`) use
+`scripts/import_ha_sqlite.py`: it reads the file read-only through stdlib
+`sqlite3` and writes to ClickHouse over HTTP in batches. It supports the same
+`--dry-run`, `--resume` + `import_checkpoint`, idempotent chunks
+(`insert_deduplication_token`), `--states-before/--events-before/--statistics-before`,
+`--import-ha-statistics`, `--rollup-only`, `--no-ttl` and `--ch-password-file`:
+
+```bash
+python3 scripts/import_ha_sqlite.py \
+  --sqlite-path /config/home-assistant_v2.db \
+  --ch-url http://127.0.0.1:8124 \
+  --ch-user ha --ch-password-file /run/secrets/ch_ha \
+  --chunk-size 50000 --import-ha-statistics --no-ttl
+```
+
+Run it with `--dry-run` first. The manual `sqlite3` → TSV/CSV path remains a
+fallback; column mapping is the same.
 
 ## 8. Rollback
 
