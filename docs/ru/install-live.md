@@ -66,9 +66,9 @@ REVOKE SELECT ON system.query_log FROM ha;
 -- REVOKE SELECT ON system.query_thread_log FROM ha;
 ```
 
-Альтернатива для users.xml: выдавать не `system.*`, а только необходимые
-таблицы (`system.parts`, `system.settings`, `system.tables`,
-`system.databases`).
+При описании пользователя в users.xml/`users.d` добавьте эти гранты в его блок;
+вместо `system.*` можно явно перечислить только нужные таблицы (`system.parts`,
+`system.settings`, `system.tables`, `system.databases`).
 
 Для миграции дополнительно нужны source-гранты (удалить после импорта):
 

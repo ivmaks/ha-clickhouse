@@ -66,8 +66,9 @@ REVOKE SELECT ON system.query_log FROM ha;
 -- REVOKE SELECT ON system.query_thread_log FROM ha;
 ```
 
-For users.xml, grant only the needed tables (`system.parts`, `system.settings`,
-`system.tables`, `system.databases`) instead of `system.*`.
+For a user defined in users.xml/`users.d`, add the grants to its block; instead
+of `system.*` you can list only the needed tables (`system.parts`,
+`system.settings`, `system.tables`, `system.databases`).
 
 For migration, these source grants are required (remove them afterwards):
 
