@@ -383,7 +383,7 @@ backfill), поэтому `get_from_cache_threadsafe` в event loop не ход�
 ## 9. Тесты
 
 ```bash
-# 123 unit-теста, без Home Assistant и без ClickHouse
+# 126 unit-тестов, без Home Assistant и без ClickHouse
 python3 -m unittest discover -s tests -t .
 
 # интеграционный тест: поднимает ClickHouse 25.8 + python:3.13-slim,
@@ -404,7 +404,7 @@ HA_IMAGE=ghcr.io/home-assistant/home-assistant:2026.11.2 ./scripts/run_ha_smoke.
 ./scripts/run_migration_sqlite_test.sh
 ```
 
-Ожидаемый результат: `Ran 123 tests ... OK`, `INTEGRATION OK`, `read-path smoke OK`, `MIGRATION OK`, `SQLITE MIGRATION OK` и `ROUNDTRIP OK`.
+Ожидаемый результат: `Ran 126 tests ... OK`, `INTEGRATION OK`, `read-path smoke OK`, `MIGRATION OK`, `SQLITE MIGRATION OK` и `ROUNDTRIP OK`.
 Для shim-варианта: `SMOKE_MODE=shim ./scripts/run_ha_smoke.sh` (тоже `read-path smoke OK`).
 
 ## 10. Проверка на реальном дампе (HA 2026.11.2, MySQL 8.4.6)

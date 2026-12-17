@@ -50,9 +50,11 @@ the log and run `./scripts/run_ha_smoke.sh` (overlay) and `SMOKE_MODE=shim
   aggregated into `states_5m` and dropped; TTL is 5 years. `states_5m` uses
   `ReplacingMergeTree`: re-inserting the same `(entity_id, last_updated_ts)`
   key collapses during merge, and schema migration v2 rebuilds the table to
-  remove duplicates already accumulated. Statistics job watermark is in
-  `statistics_watermark`; after a long downtime run
-  `scripts/backfill_statistics.py` (or `--rollup-only` for the importer) if
+  remove duplicates already accumulated. Downsampling is incremental: it only
+  processes complete 5-minute buckets after the `states_5m` watermark in
+  `statistics_watermark`, so repeat runs do not duplicate rows or re-read old
+  buckets. The statistics job watermark lives there too; after a long downtime
+  run `scripts/backfill_statistics.py` (or `--rollup-only` for the importer) if
   needed.
 * **Unsupported API drift.** This is an experimental community project, not
   affiliated with, endorsed by, or supported by Home Assistant or Nabu Casa.

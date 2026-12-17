@@ -432,10 +432,21 @@ def run(port: int) -> None:
 
     # downsampling: raw older than "now" is aggregated into states_5m and dropped,
     # while history keeps reading it through the states_all merge table
-    result = run_downsample(storage, after_days=0, now=T0 + timedelta(days=3))
+    downsample_now = T0 + timedelta(days=3)
+    result = run_downsample(storage, after_days=0, now=downsample_now)
     assert result["inserted"] > 0, result
     assert storage.query(f"SELECT count() FROM {config.states_table}")[0][0] == 0
-    assert storage.query(f"SELECT count() FROM {config.states_5m_table}")[0][0] > 0
+    count_5m = storage.query(f"SELECT count() FROM {config.states_5m_table}")[0][0]
+    assert count_5m > 0, count_5m
+    repeat = run_downsample(storage, after_days=0, now=downsample_now)
+    assert repeat["inserted"] == 0, repeat
+    assert storage.query(f"SELECT count() FROM {config.states_5m_table}")[0][0] == count_5m
+    watermark = storage.query(
+        f"SELECT max(bucket) FROM {config.database}.statistics_watermark WHERE name = 'states_5m'"
+    )[0][0]
+    if watermark.tzinfo is None:
+        watermark = watermark.replace(tzinfo=UTC)
+    assert watermark == downsample_now, (watermark, downsample_now)
     history_after = history_api.get_significant_states(
         hass,
         T0,

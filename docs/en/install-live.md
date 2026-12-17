@@ -367,9 +367,11 @@ from state deltas and circular means from `sin_state`/`cos_state`.
   and they do not create a snapshot). Restore a ClickHouse volume/snapshot
   while HA is stopped, then start HA or run the reverse export (§8).
 * Downsampling: raw 30 days → `states_5m` (`ReplacingMergeTree`); hard TTL 5
-  years; job every 6 hours. On the first start after migration, old raw
-  partitions are downsampled and dropped: full raw history is not kept in
-  `states`; history older than 30 days lives in `states_5m`.
+  years; job every 6 hours and incremental (watermark `states_5m` in
+  `statistics_watermark`), so repeat runs do not duplicate rows. On the first
+  start after migration, old raw partitions are downsampled and dropped: full
+  raw history is not kept in `states`; history older than 30 days lives in
+  `states_5m`.
 * Statistics: 5-minute/hourly/daily — 5 years; job every 5 minutes.
 * Monitoring:
   ```sql

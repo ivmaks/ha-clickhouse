@@ -77,6 +77,12 @@ for example `2026.12.0.1` targets the HA 2026.12 series. See
 
 ### Fixed
 
+* Downsampling is now incremental: `run_downsample` processes only complete
+  5-minute buckets after the `states_5m` watermark stored in
+  `statistics_watermark`, aligns the cutoff to a 5-minute boundary and drops
+  raw partitions only below that boundary. Repeat runs are no-ops on
+  `states_5m`; this fixes the every-6-hours re-insert loop that accumulated
+  11.3M duplicate rows (32x on November) on t320.
 * `ha.states_5m` now uses `ReplacingMergeTree`; schema migration v2 rebuilds
   existing tables through an atomic `EXCHANGE TABLES`, keeping the latest row
   per `(entity_id, 5-minute bucket)` and collapsing exact duplicate rows.
