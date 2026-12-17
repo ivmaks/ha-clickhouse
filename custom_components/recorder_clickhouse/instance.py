@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from functools import partial
@@ -37,6 +36,7 @@ from .purge_api import (
     remove_retention,
     rename_entity,
 )
+from .rows import ensure_utc
 from .statistics_api import (
     adjust_statistics,
     backfill_statistics_meta,
@@ -185,6 +185,7 @@ class ClickHouseRecorder:
                 else:
                     await self.async_add_executor_job(remove_retention, self.storage)
                 await self.async_add_executor_job(backfill_statistics_meta, self.hass)
+                await self.async_add_executor_job(self.states_manager.refresh_oldest_ts)
                 break
             except Exception as err:  # noqa: BLE001 - connection bootstrap
                 _LOGGER.error(
@@ -227,6 +228,7 @@ class ClickHouseRecorder:
             run_in_executor=self.async_add_executor_job,
             entity_filter=self._entity_filter,
             exclude_event_types=self._exclude_event_types,
+            on_states_flushed=self.states_manager.note_state_ts,
         )
         self.hass.data[DATA_INGESTOR] = self._ingestor
         self._ingestor.async_start()
@@ -333,17 +335,19 @@ class ClickHouseRecorder:
         _LOGGER.info("ClickHouse recorder stopped")
 
     # -- executor ------------------------------------------------------------
-    async def async_add_executor_job(
+    def async_add_executor_job(
         self, target: Any, *args: Any, **kwargs: Any
-    ) -> Any:
-        """Run ``target`` in the dedicated ClickHouse pool.
+    ) -> asyncio.Future[Any]:
+        """Submit ``target`` to the dedicated ClickHouse pool.
 
         Keeping ClickHouse queries out of HA's shared executor matters: a slow
-        analytical query must not starve the rest of Home Assistant.
+        analytical query must not starve the rest of Home Assistant. Returns a
+        Future (like the stock recorder) so both ``await`` and
+        ``add_done_callback`` callers work.
         """
         if self._pool is None:
             raise RuntimeError("recorder_clickhouse executor is shut down")
-        return await self.hass.loop.run_in_executor(
+        return self.hass.loop.run_in_executor(
             self._pool, partial(target, *args, **kwargs)
         )
 
@@ -551,28 +555,39 @@ class _StatisticsMetaManager:
 
 
 class _StatesManager:
-    """Minimal stand-in for HA's table manager (``oldest_ts`` is used by history)."""
+    """Minimal stand-in for HA's table manager (``oldest_ts`` is used by history).
+
+    ``oldest_ts`` is read synchronously on the event loop by HA's
+    ``history.helpers.has_states_before``, so the property must never touch
+    ClickHouse. The value is loaded in the recorder executor during bootstrap
+    and lowered as new states are inserted.
+    """
 
     def __init__(self, storage: ClickHouseStorage) -> None:
         self._storage = storage
-        self._cached: float | None = None
-        self._expires = 0.0
+        self._oldest_ts: float | None = None
 
     @property
     def oldest_ts(self) -> float | None:
-        now = time.monotonic()
-        if now >= self._expires:
-            try:
-                rows = self._storage.query(
-                    f"SELECT min(last_updated_ts) FROM {self._storage.config.states_all_table}"
-                )
-                value = rows[0][0] if rows else None
-                self._cached = value.timestamp() if value is not None else None
-            except Exception:  # noqa: BLE001 - diagnostics helper must not raise
-                _LOGGER.debug("Failed to query oldest state timestamp", exc_info=True)
-                self._cached = None
-            self._expires = now + 60
-        return self._cached
+        return self._oldest_ts
+
+    def refresh_oldest_ts(self) -> None:
+        """Load the oldest state timestamp; run in the recorder executor."""
+        try:
+            rows = self._storage.query(
+                f"SELECT min(last_updated_ts) FROM {self._storage.config.states_all_table}"
+            )
+        except Exception:  # noqa: BLE001 - diagnostics helper must not raise
+            _LOGGER.debug("Failed to query oldest state timestamp", exc_info=True)
+            return
+        value = rows[0][0] if rows else None
+        self._oldest_ts = ensure_utc(value).timestamp() if value is not None else None
+
+    def note_state_ts(self, ts: datetime) -> None:
+        """Track the oldest inserted state; called from the event loop."""
+        epoch = ensure_utc(ts).timestamp()
+        if self._oldest_ts is None or epoch < self._oldest_ts:
+            self._oldest_ts = epoch
 
 
 def _matching_entities(storage: Any, entity_filter: Any) -> list[str]:

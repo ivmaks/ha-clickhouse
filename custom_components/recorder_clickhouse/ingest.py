@@ -60,6 +60,7 @@ class BatchIngestor:
         run_in_executor: Callable[..., Awaitable[Any]],
         entity_filter: Callable[[str], bool] | None = None,
         exclude_event_types: set[str] | None = None,
+        on_states_flushed: Callable[[datetime], None] | None = None,
     ) -> None:
         self._hass = hass
         self._storage = storage
@@ -67,6 +68,7 @@ class BatchIngestor:
         self._run_in_executor = run_in_executor
         self._entity_filter = entity_filter
         self._exclude_event_types = exclude_event_types or set()
+        self._on_states_flushed = on_states_flushed
 
         self._states: deque[StateRow] = deque()
         self._events: deque[EventRow] = deque()
@@ -318,6 +320,13 @@ class BatchIngestor:
                     )
                 raise
             self._consecutive_failures = 0
+            if states and self._on_states_flushed is not None:
+                try:
+                    self._on_states_flushed(
+                        min(row.last_updated_ts for row in states)
+                    )
+                except Exception:  # noqa: BLE001 - metadata hook must not break flush
+                    _LOGGER.debug("on_states_flushed callback failed", exc_info=True)
             _LOGGER.debug(
                 "Flushed %s states, %s events, %s statistics_meta rows",
                 len(states),

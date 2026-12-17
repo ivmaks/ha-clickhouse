@@ -19,7 +19,7 @@
 * ClickHouse **25.8.33 / 26.4 / 26.5.7 / 26.8.66.20 LTS / 26.10.3.7 / 26.11.21.36**;
 * Python **3.13 / 3.14 / 3.15**, `clickhouse-connect==1.14.0`.
 
-Текущий релиз: `2026.12.0.1` — первые три части означают серию HA, четвёртая — номер
+Текущий релиз: `2026.12.0.2` — первые три части означают серию HA, четвёртая — номер
 релиза бэкенда (см. [`docs/ru/compatibility.md`](docs/ru/compatibility.md)).
 
 ## 1. Что заменено
@@ -111,7 +111,7 @@ MV агрегируют **на каждый INSERT**: `minState/maxState/avgStat
 | Файл                                          | Ключ               | Значение                                  | Зачем |
 | --------------------------------------------- | ------------------ | ----------------------------------------- | ----- |
 | `custom_components/recorder/manifest.json`    | `domain`           | `recorder`                                | переопределение встроенной интеграции |
-|                                               | `version`          | `2026.12.0.1`                             | обязательно для custom-интеграций, см. [`docs/ru/compatibility.md`](docs/ru/compatibility.md) |
+|                                               | `version`          | `2026.12.0.2`                             | обязательно для custom-интеграций, см. [`docs/ru/compatibility.md`](docs/ru/compatibility.md) |
 |                                               | `requirements`     | `["clickhouse-connect==1.14.0"]`          | драйвер ставится до импорта overlay |
 |                                               | `dependencies`     | `["http", "websocket_api"]`               | те же, что у встроенного recorder |
 |                                               | `after_dependencies` | `["backup", "hassio"]`                  | не блокировать старт |
@@ -132,7 +132,7 @@ MV агрегируют **на каждый INSERT**: `minState/maxState/avgStat
 | `recorder/import_statistics`, `adjust_sum_statistics`, `clear_statistics`, `change_statistics_unit` | ✅ | `statistics_import`, `statistics_adjustments`, `DELETE` |
 | Backup: `recorder.lock_database()` | ✅ | no-op (блокировка не нужна) |
 | unit conversion при чтении (`units` из WS) | ✅ | конвертер HA, если он есть для unit_class |
-| Logbook | ⚠️ экспериментально | `logbook_api.py` подменяет `EventProcessor.get_events` и отдаёт 12-колоночные строки из ClickHouse |
+| Logbook | ✅ | `logbook_api.py` подменяет `EventProcessor.get_events`, отдаёт 12-колоночные строки из ClickHouse; проверено live на 2026.11.2 и 2026.12.2 (`logbook/get_events`, `logbook/get_action_calls`) |
 
 ## 7. Ограничения и допущения (важно)
 
@@ -140,8 +140,9 @@ MV агрегируют **на каждый INSERT**: `minState/maxState/avgStat
    `EventProcessor.get_events`, строки собираются из `states_all` и `events` в формате,
    который ожидает штатный `humanify`. Ограничения: SQLAlchemy-`filters` не применяются
    (include/exclude уже на записи), `device_id` резолвится через entity registry,
-   события для entity-scoped запросов отбираются по контексту/`entity_id`. Требуется
-   проверка на живом HA: адаптер версионно-зависим от `logbook/models.py`.
+   события для entity-scoped запросов отбираются по контексту/`entity_id`. Проверено
+   живым smoke-тестом на HA 2026.11.2 и 2026.12.2 (`scripts/run_ha_smoke.sh`), но
+   адаптер версионно-зависим от `logbook/models.py` — после апгрейда HA прогоняйте smoke.
 2. **`sum` статистики** считается от первого бакета запрошенного окна (абсолютное значение
    смещено на константу, потому что значение счётчика до окна неизвестно). Energy использует
    разности — они точны.
@@ -361,15 +362,20 @@ WHERE query_id = '<id>' AND type = 'QueryFinish';
 ## 9. Тесты
 
 ```bash
-# 64 unit-теста, без Home Assistant и без ClickHouse
+# 67 unit-тестов, без Home Assistant и без ClickHouse
 python3 -m unittest discover -s tests -t .
 
 # интеграционный тест: поднимает ClickHouse 25.8 + python:3.13-slim,
 # прогоняет DDL, MV, history, statistics, import, adjust, rename, purge
 ./scripts/run_integration_test.sh
+
+# живой read-path smoke: ClickHouse + официальный образ HA,
+# History, history/stream, Logbook, action calls, statistics, recorder/info, database_usage
+./scripts/run_ha_smoke.sh
+HA_IMAGE=ghcr.io/home-assistant/home-assistant:2026.11.2 ./scripts/run_ha_smoke.sh
 ```
 
-Ожидаемый результат: `Ran 64 tests ... OK` и `INTEGRATION OK`.
+Ожидаемый результат: `Ran 67 tests ... OK`, `INTEGRATION OK` и `read-path smoke OK`.
 
 ## 10. Проверка на реальном дампе (HA 2026.11.2, MySQL 8.4.6)
 
@@ -506,7 +512,7 @@ Parity-срез на дампе (1 час, все id): 5m `min/state` — **0 р
 (0=NONE, 1=ARITHMETIC, 2=CIRCULAR), чтение собирает `atan2`. Проверено
 интеграционным тестом (350° и 10° в одном бакете → ~0°, а не 180°).
 
-Осталось: живая проверка Logbook.
+Живая проверка Logbook пройдена: `scripts/run_ha_smoke.sh` на HA 2026.11.2 и 2026.12.2.
 
 ## 12. Обновление Home Assistant
 
@@ -521,9 +527,9 @@ Parity-срез на дампе (1 час, все id): 5m `min/state` — **0 р
 [`docs/ru/compatibility.md`](docs/ru/compatibility.md)).
 
 ```bash
-python3 scripts/release.py 2026.12.0.1 --dry-run   # что изменится
-python3 scripts/release.py 2026.12.0.1             # версии + коммит + тег
-git push origin main && git push origin 2026.12.0.1
+python3 scripts/release.py 2026.12.0.2 --dry-run   # что изменится
+python3 scripts/release.py 2026.12.0.2             # версии + коммит + тег
+git push origin main && git push origin 2026.12.0.2
 ```
 
 `scripts/release.py` требует чистого дерева на `main`, поднимает `version` в обоих

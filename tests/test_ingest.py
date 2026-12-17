@@ -205,6 +205,27 @@ class TestIngest(unittest.TestCase):
         self.assertLessEqual(ingestor.backlog, 1000)
         self.assertGreater(ingestor.dropped_rows, 0)
 
+    def test_states_flushed_callback_receives_oldest_ts(self) -> None:
+        seen: list[datetime] = []
+        ingestor = make_ingestor(
+            self.storage, on_states_flushed=seen.append
+        )
+        later = self.now + timedelta(seconds=5)
+        ingestor._handle_event(
+            FakeEvent(
+                "state_changed",
+                data={"new_state": FakeState("sensor.a", "1", when=later)},
+            )
+        )
+        ingestor._handle_event(
+            FakeEvent(
+                "state_changed",
+                data={"new_state": FakeState("sensor.b", "2", when=self.now)},
+            )
+        )
+        asyncio.run(ingestor.async_flush())
+        self.assertEqual(seen, [self.now])
+
 
 if __name__ == "__main__":
     unittest.main()

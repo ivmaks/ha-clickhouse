@@ -51,3 +51,22 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y podman
       - name: ClickHouse integration test
         run: ./scripts/run_integration_test.sh
+
+  ha-smoke:
+    # Live read-path smoke on official HA images (History, Logbook, statistics,
+    # recorder/database_usage). Best-effort on hosted runners for now.
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        ha: ["2026.11.2", "2026.12.2"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Podman
+        run: sudo apt-get update && sudo apt-get install -y podman
+      - name: Live read-path smoke
+        env:
+          HA_IMAGE: ghcr.io/home-assistant/home-assistant:${{ matrix.ha }}
+        run: ./scripts/run_ha_smoke.sh

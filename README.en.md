@@ -9,7 +9,7 @@ Status: **experimental**. It overrides the core `recorder` integration and is
 not supported by Home Assistant. Read the limitations before using it.
 
 Supported Home Assistant: **2026.11.x and 2026.12.x**. The current release is
-`2026.12.0.1`: the first three components name the HA series, the fourth is the
+`2026.12.0.2`: the first three components name the HA series, the fourth is the
 backend release. See [`docs/en/compatibility.md`](docs/en/compatibility.md).
 
 Compatible with ClickHouse **25.8.33, 26.4, 26.5.7, 26.8.66.20 LTS, 26.10.3.7
@@ -34,7 +34,7 @@ and 26.11.21.36** and Python **3.13, 3.14 and 3.15**
 | Statistics / Energy (step-function job) | ✅ |
 | Circular mean (`measurement_angle`) | ✅ |
 | Recorder services (purge, import, adjust) | ✅ |
-| Logbook | ⚠️ adapter, runtime validation pending |
+| Logbook | ✅ live-verified on HA 2026.11.2 and 2026.12.2 (`logbook/get_events`, `logbook/get_action_calls`) |
 | Downsampling 30 days + 5y TTL | ✅ |
 | `async_insert` support + startup warning | ✅ |
 
@@ -72,17 +72,19 @@ See [`docs/en/install-live.md`](docs/en/install-live.md)
 ```bash
 python3 -m unittest discover -s tests -t .
 ./scripts/run_integration_test.sh   # ClickHouse 25.8 in Podman
+./scripts/run_ha_smoke.sh          # live read-path smoke on official HA image
+HA_IMAGE=ghcr.io/home-assistant/home-assistant:2026.11.2 ./scripts/run_ha_smoke.sh
 ```
 
 ## Releases
 
 Versions are `<HA_YEAR>.<HA_MONTH>.<HA_PATCH>.<RELEASE>`, for example
-`2026.12.0.1` (see [`docs/en/compatibility.md`](docs/en/compatibility.md)):
+`2026.12.0.2` (see [`docs/en/compatibility.md`](docs/en/compatibility.md)):
 
 ```bash
-python3 scripts/release.py 2026.12.0.1 --dry-run   # preview
-python3 scripts/release.py 2026.12.0.1             # bump, commit, tag
-git push origin main && git push origin 2026.12.0.1
+python3 scripts/release.py 2026.12.0.2 --dry-run   # preview
+python3 scripts/release.py 2026.12.0.2             # bump, commit, tag
+git push origin main && git push origin 2026.12.0.2
 ```
 
 The script requires a clean `main`, updates both `manifest.json` files and

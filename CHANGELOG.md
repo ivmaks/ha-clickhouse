@@ -9,8 +9,25 @@ for example `2026.12.0.1` targets the HA 2026.12 series. See
 
 ## [Unreleased]
 
+## [2026.12.0.2] - 2026-12-17
+
+### Added
+
+* Live read-path smoke harness: `scripts/run_ha_smoke.sh` + `scripts/smoke_ha_read.py`.
+  Runs an official HA image with the overlay and ClickHouse, then checks
+  `history/history_during_period`, `history/stream` (serialized path),
+  `logbook/get_events`, `logbook/get_action_calls`, `recorder/list_statistic_ids`,
+  `recorder/statistics_during_period` (5minute/hour), `recorder/info` and
+  `recorder/database_usage` (HA >= 2026.12). CI runs it on 2026.11.2 and 2026.12.2.
+
 ### Fixed
 
+* `Recorder.async_add_executor_job` is a regular method returning a Future, as in
+  stock HA; fixes `AttributeError: 'coroutine' object has no attribute
+  'add_done_callback'` in `recorder/database_usage`.
+* `states_manager.oldest_ts` no longer queries ClickHouse on the event loop and no
+  longer caches `None`: HA's `has_states_before` reads it synchronously, so History
+  now returns states immediately after the first ingest flush.
 * The ClickHouse integration test uses a rolling `T0` instead of a fixed date,
   so its fixtures stay inside the 2-day `backfill_statistics_meta()` window and
   the test no longer fails when run later.
