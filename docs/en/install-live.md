@@ -227,7 +227,7 @@ In the UI: History for 24 h, Energy, Statistics, Logbook. Do **not** run
 `recorder.purge` on live data unless needed — TTL and downsampling handle
 retention.
 
-## 7. Migrating history (MySQL/SQLite)
+## 7. Migrating history (MySQL/PostgreSQL/SQLite)
 
 1. Stop HA (the recorder must not write).
 2. If the source MySQL is still available, use it directly and skip to step 4.
@@ -252,6 +252,24 @@ retention.
    ```
    `--import-ha-statistics` copies HA's hourly/5-minute statistics exactly.
    `--no-ttl` keeps the full history during the import.
+
+   For PostgreSQL (stock HA recorder supports PostgreSQL) use
+   `scripts/import_ha_postgres.py` with the same options, replacing `--mysql-*`
+   with `--pg-host/--pg-port/--pg-user/--pg-password-file/--pg-database`. Create
+   a read-only source role and grant the ClickHouse user the temporary
+   PostgreSQL table-function privileges, then remove them afterwards:
+   ```sql
+   -- PostgreSQL:
+   CREATE ROLE ha_ro LOGIN PASSWORD '...';
+   GRANT CONNECT ON DATABASE homeassistant TO ha_ro;
+   GRANT USAGE ON SCHEMA public TO ha_ro;
+   GRANT SELECT ON ALL TABLES IN SCHEMA public TO ha_ro;
+   -- ClickHouse during the import:
+   GRANT READ ON POSTGRES;
+   GRANT CREATE TEMPORARY TABLE ON *.*;
+   ```
+   `--dry-run`, `--resume`, `--rollup-only`, cutoffs and security checks work
+   the same as for MySQL (read `MySQL` in §7.1/§7.2 as `MySQL/PostgreSQL`).
 5. Enable the overlay (§3), start HA, check the UI.
 
 **Resumable and safe to re-run.** The importer keeps per-phase checkpoints in
@@ -305,7 +323,10 @@ anyway.
 ### 7.2 Migration security
 
 - Use a dedicated MySQL user with `SELECT` only on `homeassistant`; do not use
-  `root`.
+  `root`. For PostgreSQL create a separate `ha_ro` role with
+  `CONNECT`/`USAGE`/`SELECT` on `public` tables, plus
+  `GRANT READ ON POSTGRES` and `GRANT CREATE TEMPORARY TABLE ON *.*` in
+  ClickHouse only during the import; revoke them afterwards.
 - Pass secrets through `--mysql-password-file` and `--ch-password-file`, not
   through shell history or process arguments.
 - The script sets `log_queries=0` for its requests, so the

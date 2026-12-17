@@ -74,6 +74,15 @@ for example `2026.12.0.1` targets the HA 2026.12 series. See
   dry-run, full import, chunk replay after a simulated crash, rollup-only and
   overlap cutoffs; CI job `migration`.
 * Unit tests for importer helpers (`tests/test_import_ha_mysql.py`).
+* PostgreSQL → ClickHouse importer `scripts/import_ha_postgres.py` using
+  ClickHouse's `postgresql()` table function: same safety features as the MySQL
+  importer (`--dry-run`, `--resume`/`import_checkpoint`, deterministic dedup
+  tokens, overlap cutoffs, `--rollup-only`, password files, `log_queries=0`),
+  converts PostgreSQL `BYTEA` context ids to HA hex, preserves
+  `statistics_meta.mean_type`, and passes a real PostgreSQL 16 +
+  ClickHouse 25.8 end-to-end migration test
+  (`scripts/run_migration_postgres_test.sh`, `POSTGRES MIGRATION OK`) plus unit
+  tests.
 
 ### Fixed
 

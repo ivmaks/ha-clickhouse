@@ -84,6 +84,17 @@ jobs:
       - name: MySQL -> ClickHouse migration test
         run: ./scripts/run_migration_test.sh
 
+  migration-postgres:
+    # PostgreSQL 16 -> ClickHouse migration test (dry-run, resume, cutoffs, rollup).
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Podman
+        run: sudo apt-get update && sudo apt-get install -y podman
+      - name: PostgreSQL -> ClickHouse migration test
+        run: ./scripts/run_migration_postgres_test.sh
+
   migration-sqlite:
     # SQLite -> ClickHouse import + reverse round-trip; verified on GitHub-hosted Podman.
     runs-on: ubuntu-latest

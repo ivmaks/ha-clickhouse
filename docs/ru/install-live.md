@@ -230,7 +230,7 @@ FROM system.parts WHERE database='ha' AND active GROUP BY table;
 `recorder.purge` **не запускайте** на живых данных без необходимости — он удаляет
 партиции (TTL и прореживание работают сами).
 
-## 7. Миграция истории (MySQL/SQLite)
+## 7. Миграция истории (MySQL/PostgreSQL/SQLite)
 
 1. Остановите HA (recorder не должен писать).
 2. Если исходная MySQL ещё доступна, используйте её напрямую и переходите к п. 4.
@@ -256,6 +256,26 @@ FROM system.parts WHERE database='ha' AND active GROUP BY table;
    ```
    `--import-ha-statistics` переносит готовые часовые/5-минутные статистики
    HA (точный parity). `--no-ttl` сохраняет всю историю на время импорта.
+
+   Для PostgreSQL (встроенный recorder HA поддерживает PostgreSQL) используйте
+   `scripts/import_ha_postgres.py` с теми же опциями, заменив `--mysql-*` на
+   `--pg-host/--pg-port/--pg-user/--pg-password-file/--pg-database`.
+   Источнику нужна отдельная read-only роль; в ClickHouse на время импорта
+   дополнительно выдайте `GRANT READ ON POSTGRES; GRANT CREATE TEMPORARY TABLE
+   ON *.*;` (после импорта отзовите, как и MySQL-гранты):
+   ```sql
+   -- PostgreSQL:
+   CREATE ROLE ha_ro LOGIN PASSWORD '...';
+   GRANT CONNECT ON DATABASE homeassistant TO ha_ro;
+   GRANT USAGE ON SCHEMA public TO ha_ro;
+   GRANT SELECT ON ALL TABLES IN SCHEMA public TO ha_ro;
+   -- ClickHouse на время импорта:
+   GRANT READ ON POSTGRES;
+   GRANT CREATE TEMPORARY TABLE ON *.*;
+   ```
+   `--dry-run`, `--resume`, `--rollup-only`, cutoff'ы и проверки безопасности
+   работают так же, как для MySQL (`MySQL` в §7.1/§7.2 читайте как
+   `MySQL/PostgreSQL`).
 5. Включите overlay (§3), запустите HA, проверьте UI.
 
 **Импорт возобновляемый и безопасный при повторе.** Скрипт хранит чекпоинты
@@ -309,7 +329,10 @@ FROM system.parts WHERE database='ha' AND active GROUP BY table;
 ### 7.2 Безопасность миграции
 
 - Используйте отдельного MySQL-пользователя только с `SELECT` на
-  `homeassistant`; не используйте `root`.
+  `homeassistant`; не используйте `root`. Для PostgreSQL — отдельную роль
+  `ha_ro` с `CONNECT`/`USAGE`/`SELECT` на таблицы `public` (и
+  `GRANT READ ON POSTGRES`, `GRANT CREATE TEMPORARY TABLE ON *.*` в ClickHouse
+  только на время импорта); после импорта отзовите эти гранты.
 - Передавайте пароли через `--mysql-password-file` и `--ch-password-file`,
   а не в командной строке/истории shell.
 - Скрипт выставляет `log_queries=0` для своих запросов, поэтому текст
