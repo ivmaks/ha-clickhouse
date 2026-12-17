@@ -51,7 +51,7 @@ API `recorder`, `history`, `statistics` и `logbook`, поэтому он при
 
 Правила:
 
-* тег, `version` в обоих `custom_components/*/manifest.json` и в
+* тег, `version` в обоих `custom_components/recorder_clickhouse/manifest.json` + `overlay/recorder/manifest.json` и в
   `pyproject.toml` совпадают; это проверяет `scripts/check_version.py` в CI;
 * у каждого релиза есть секция `## [<version>]` в `CHANGELOG.md`;
 * `scripts/release.py <version>` поднимает версии, делает коммит и тег;

@@ -51,7 +51,7 @@ Examples:
 
 Rules:
 
-* the tag, `version` in both `custom_components/*/manifest.json` and
+* the tag, `version` in both `custom_components/recorder_clickhouse/manifest.json` + `overlay/recorder/manifest.json` and
   `pyproject.toml` are identical; `scripts/check_version.py` enforces this in
   CI;
 * every release has a `## [<version>]` section in `CHANGELOG.md`;

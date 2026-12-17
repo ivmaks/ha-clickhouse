@@ -11,6 +11,11 @@ for example `2026.12.0.1` targets the HA 2026.12 series. See
 
 ### Added
 
+* HACS packaging: `custom_components/` now contains only the backend
+  `recorder_clickhouse`; the `recorder` domain override moved to
+  `overlay/recorder/` and is installed manually (documented two-step HACS
+  install). Added `hacs.json`, `info.md`, brand icons (`brand/icon.png`,
+  `icon@2x.png` and inside the integration), and the HACS validation workflow.
 * ClickHouse → stock HA SQLite reverse exporter
   `scripts/export_clickhouse_sqlite.py` (HA schema version 53): streams
   states/attributes/meta, events/types/data, statistics metadata and

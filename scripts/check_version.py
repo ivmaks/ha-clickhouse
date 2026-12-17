@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 VERSION_RE = re.compile(r"^(20\d{2})\.(\d{1,2})\.(\d{1,2})\.(\d+)$")
 MANIFESTS = (
     ROOT / "custom_components/recorder_clickhouse/manifest.json",
-    ROOT / "custom_components/recorder/manifest.json",
+    ROOT / "overlay/recorder/manifest.json",
 )
 PYPROJECT = ROOT / "pyproject.toml"
 CHANGELOG = ROOT / "CHANGELOG.md"

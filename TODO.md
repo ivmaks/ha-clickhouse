@@ -71,12 +71,12 @@ Roadmap to a public release. Items are ordered by priority; P0 blocks release.
 
 ### HACS packaging
 
-- [ ] Move the `recorder` overlay outside `custom_components/` (or ship it as a
+- [x] Move the `recorder` overlay outside `custom_components/` (or ship it as a
       release asset), so HACS sees exactly one integration.
-- [ ] Add `hacs.json` (`name`, `render_readme`, `homeassistant` minimum version)
+- [x] Add `hacs.json` (`name`, `render_readme`, `homeassistant` minimum version)
       and `info.md`.
-- [ ] Add brand assets (`brand/icon.png`) and pass HACS validation.
-- [ ] Document the two-step HACS install: HACS installs the backend, the
+- [x] Add brand assets (`brand/icon.png`) and pass HACS validation.
+- [x] Document the two-step HACS install: HACS installs the backend, the
       `recorder` override is copied manually.
 - [x] Cache `statistics_meta` asynchronously instead of always returning a
       cache miss.

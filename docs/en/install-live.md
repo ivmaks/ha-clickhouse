@@ -89,21 +89,38 @@ podman exec -i clickhouse clickhouse-client \
 
 ## 3. Install the integration
 
-### Option A — `custom_components/recorder` overlay (primary)
+### Option A — HACS + `recorder` overlay (primary)
 
 HA gives priority to custom integrations with the same domain, so the overlay
-takes over `recorder:`.
+takes over `recorder:`. HACS can install only one integration from a repository:
+the backend `custom_components/recorder_clickhouse`. The `recorder` overlay is
+copied manually.
+
+1. HACS → Integrations → three dots → Custom repositories → add
+   `https://github.com/ivmaks/ha-clickhouse`, category **Integration**; install
+   **ClickHouse Recorder Backend**.
+2. Copy the overlay to `/config/custom_components/recorder`:
+   ```bash
+   cd /config
+   git clone https://github.com/ivmaks/ha-clickhouse.git ha-clickhouse
+   mkdir -p custom_components
+   cp -r ha-clickhouse/overlay/recorder custom_components/
+   ```
+3. Restart Home Assistant.
+
+Without HACS (manual install of both directories):
 
 ```bash
 cd /config
 git clone https://github.com/ivmaks/ha-clickhouse.git ha-clickhouse
-cp -r ha-clickhouse/custom_components/recorder \
-      ha-clickhouse/custom_components/recorder_clickhouse custom_components/
+cp -r ha-clickhouse/custom_components/recorder_clickhouse \
+      ha-clickhouse/overlay/recorder custom_components/
 ```
 
-HAOS: use the Samba/SSH add-on to copy both directories into
+HAOS: use the Samba/SSH add-on to copy the directories into
 `/config/custom_components`. HA Container: mount `/config` (already mounted) or
-build an image (§4).
+build an image (§4). With HACS only the backend updates automatically; re-copy
+the overlay after upgrades when it changed.
 
 ### Option B — shim (if the loader does not override)
 
@@ -407,7 +424,7 @@ update or invalidate entries.
 | Symptom | Cause / fix |
 |---|---|
 | `clickhouse-connect not installed` | HA could not install requirements (offline/HAOS) or the shim is used — install into the venv/image |
-| Recorder still uses SQLite | loader ignored the overlay — check `custom_components/recorder/manifest.json`, use the shim |
+| Recorder still uses SQLite | loader ignored the overlay — check `/config/custom_components/recorder/manifest.json`, use the shim |
 | `Too many parts` | enable `async_insert` (server/config), check `flush_max_rows` |
 | Empty history | import did not run; check `ha.states`, `ha.states_all` |
 | Logbook empty/errors | adapter is version-dependent; check column positions in `logbook/models.py` |

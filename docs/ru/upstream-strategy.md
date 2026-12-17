@@ -74,7 +74,7 @@ Core-рекордер глубоко завязан на SQLAlchemy: `db_schema`
 ### 5.1 Структура репозитория
 
 ```
-custom_components/recorder/            # overlay (домен recorder)
+overlay/recorder/                     # overlay (домен recorder)
 custom_components/recorder_clickhouse/ # библиотека/бэкенд
 docs/                                  # install-live, parity, strategy
 sql/                                   # DDL

@@ -88,6 +88,7 @@ podman run -d --name "${HA_NAME}" --network host -e TZ=UTC \
   -v "${CFG}":/config \
   -v "${ROOT}":/src:ro \
   -v "${ROOT}/custom_components":/config/custom_components:ro \
+  -v "${ROOT}/overlay/recorder":/config/custom_components/recorder:ro \
   "${HA_IMAGE}" >/dev/null
 
 ready=0

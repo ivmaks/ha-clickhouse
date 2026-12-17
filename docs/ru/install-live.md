@@ -89,21 +89,38 @@ podman exec -i clickhouse clickhouse-client \
 
 ## 3. Установка интеграции
 
-### Вариант A — overlay `custom_components/recorder` (основной)
+### Вариант A — HACS + overlay `recorder` (основной)
 
 HA отдаёт приоритет custom-интеграциям с тем же доменом, чем и пользуется
-overlay: `recorder:` начинает обслуживаться ClickHouse-бэкендом.
+overlay. HACS умеет установить только одну интеграцию из репозитория — backend
+`custom_components/recorder_clickhouse`, а overlay `recorder` кладётся вручную
+(он переопределяет встроенный домен).
+
+1. HACS → Integrations → три точки → Custom repositories → добавьте
+   `https://github.com/ivmaks/ha-clickhouse`, категория **Integration**;
+   установите **ClickHouse Recorder Backend**.
+2. Скопируйте overlay в `/config/custom_components/recorder`:
+   ```bash
+   cd /config
+   git clone https://github.com/ivmaks/ha-clickhouse.git ha-clickhouse
+   mkdir -p custom_components
+   cp -r ha-clickhouse/overlay/recorder custom_components/
+   ```
+3. Перезапустите HA.
+
+Без HACS (ручная установка обоих каталогов):
 
 ```bash
 cd /config
 git clone https://github.com/ivmaks/ha-clickhouse.git ha-clickhouse
-cp -r ha-clickhouse/custom_components/recorder \
-      ha-clickhouse/custom_components/recorder_clickhouse custom_components/
+cp -r ha-clickhouse/custom_components/recorder_clickhouse \
+      ha-clickhouse/overlay/recorder custom_components/
 ```
 
-Для HAOS: через Samba/SSH add-on скопируйте оба каталога в `/config/custom_components`.
+Для HAOS: через Samba/SSH add-on скопируйте каталоги в `/config/custom_components`.
 Для HA Container: смонтируйте `/config` (уже смонтирован) либо соберите образ
-(§4).
+(§4). При установке через HACS обновляется только backend; overlay после
+обновлений копируйте заново, если он менялся.
 
 ### Вариант B — shim (если loader не переопределил recorder)
 
@@ -408,7 +425,7 @@ ClickHouse; отдельные SQL-команды для апгрейда зап
 | Симптом | Причина / решение |
 |---|---|
 | `clickhouse-connect not installed` | HA не поставил requirements (нет интернета/HAOS офлайн) или используется shim — поставьте в venv/образ |
-| Recorder всё ещё SQLite | loader не подхватил overlay — проверьте `custom_components/recorder/manifest.json` и лог, используйте shim |
+| Recorder всё ещё SQLite | loader не подхватил overlay — проверьте `/config/custom_components/recorder/manifest.json` и лог, используйте shim |
 | `Too many parts` | включите `async_insert` (сервер/конфиг) и проверьте `flush_max_rows` |
 | Пустая история после старта | не прошёл импорт; проверьте `ha.states`, `ha.states_all` |
 | Logbook пустой/ошибки | адаптер версионно-зависим; проверьте `logbook/models.py` позиции колонок в вашей версии HA |

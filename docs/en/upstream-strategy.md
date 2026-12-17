@@ -56,7 +56,7 @@ the storage abstraction is accepted.
 ### Repository layout
 
 ```
-custom_components/recorder/            # overlay (core domain)
+overlay/recorder/                     # overlay (core domain)
 custom_components/recorder_clickhouse/ # backend/library
 docs/{ru,en}/                          # documentation
 scripts/                               # import, backfill, shim installer
