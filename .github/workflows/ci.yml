@@ -60,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ha: ["2026.11.2", "2026.12.0", "2026.12.2"]
+        ha: ["2026.11.2", "2026.12.0", "2026.12.2", "2026.12.3"]
         mode: ["overlay", "shim"]
     steps:
       - uses: actions/checkout@v4

@@ -8,7 +8,7 @@ API `recorder`/`history`/`statistics`/`logbook`. Прочитайте это п�
 
 | Область | Изменение 2026.12 | Что делает бэкенд | Статус |
 |---|---|---|---|
-| History streaming | `history/stream` использует `history.get_significant_states_serialized`; `history/history_during_period` остаётся на compressed `get_significant_states` | Реализованы и проверены оба пути | ✅ 2026.11.2, 2026.12.0, 2026.12.2 |
+| History streaming | `history/stream` использует `history.get_significant_states_serialized`; `history/history_during_period` остаётся на compressed `get_significant_states` | Реализованы и проверены оба пути | ✅ 2026.11.2, 2026.12.0, 2026.12.2, 2026.12.3 |
 | Database usage | Новая админ-команда `recorder/database_usage` и модуль `recorder.database_usage` | Адаптер `database_usage_api.py` отдаёт размеры/счётчики таблиц ClickHouse; на HA < 2026.12 команда пропускается | ✅ live smoke 2026.12.x |
 | `recorder/info` | Ждёт `RecorderData.db_connected` перед ответом | `ClickHouseRecorder` резолвит future, когда ClickHouse готов | ✅ live |
 | Метаданные статистики | `_StatisticsMetaManager.get_from_cache_threadsafe` вызывается в event loop; `get_many` принимает позиционный `statistic_ids` | Thread-safe LRU-кэш (в event loop только память), позиционно совместимые сигнатуры, кэш обновляется executor'ами и писателями | ✅ unit + live smoke |

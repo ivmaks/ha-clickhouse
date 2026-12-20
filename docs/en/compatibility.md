@@ -9,7 +9,7 @@ HA releases it was tested against.
 | HA series | Status | Verified |
 |---|---|---|
 | 2026.11.x | supported | overlay + shim live read-path smoke, patches and unit tests on 2026.11.2; private APIs unchanged in 2026.11.3 |
-| 2026.12.x | supported | overlay + shim live read-path smoke on 2026.12.0 and 2026.12.2 (official images, Python 3.14.10) |
+| 2026.12.x | supported | overlay + shim live read-path smoke on 2026.12.0, 2026.12.2 and 2026.12.3 (official images, Python 3.14.10) |
 | < 2026.11 | not supported | untested, private APIs differ |
 
 Official HA images are the reference environment. HA 2026.12.x requires
@@ -18,10 +18,10 @@ interpreter fails by design.
 
 ## Install variants
 
-| Variant | How it is installed | HA 2026.11.2 | HA 2026.12.0 | HA 2026.12.2 |
-|---|---|---|---|---|
-| Overlay (HACS/manual backend + `overlay/recorder`) | `custom_components/recorder_clickhouse` + manually copied `custom_components/recorder` | ✅ live smoke | ✅ live smoke | ✅ live smoke |
-| Shim (`scripts/install.py --apply`) | Patches stock `homeassistant/components/recorder/__init__.py`; requires `clickhouse-connect` in the HA environment | ✅ live smoke | ✅ live smoke | ✅ live smoke |
+| Variant | How it is installed | HA 2026.11.2 | HA 2026.12.0 | HA 2026.12.2 | HA 2026.12.3 |
+|---|---|---|---|---|---|
+| Overlay (HACS/manual backend + `overlay/recorder`) | `custom_components/recorder_clickhouse` + manually copied `custom_components/recorder` | ✅ live smoke | ✅ live smoke | ✅ live smoke | ✅ live smoke |
+| Shim (`scripts/install.py --apply`) | Patches stock `homeassistant/components/recorder/__init__.py`; requires `clickhouse-connect` in the HA environment | ✅ live smoke | ✅ live smoke | ✅ live smoke | ✅ live smoke |
 
 Both variants are checked by `./scripts/run_ha_smoke.sh` (set
 `SMOKE_MODE=shim` for the shim path). HACS installs the backend only; the
@@ -32,7 +32,7 @@ Both variants are checked by `./scripts/run_ha_smoke.sh` (set
 | Component | Verified | How |
 |---|---|---|
 | ClickHouse **25.8.33.6**, **26.4.5.143**, **26.5.7.64**, **26.8.66.20 LTS**, **26.10.3.7**, **26.11.21.36** | compatible | integration test: DDL, downsampling, statistics job, history, imports, adjustments, rename, TTL, partition drops |
-| Python **3.13**, **3.14.10** (HA 2026.12.2 image), **3.14.11**, **3.15.3** | unit tests OK | local runs and CI matrix; HA 2026.12.x requires Python 3.14.2+ |
+| Python **3.13**, **3.14.10** (HA 2026.12.2/2026.12.3 images), **3.14.11**, **3.15.3** | unit tests OK | local runs and CI matrix; HA 2026.12.x requires Python 3.14.2+ |
 | `clickhouse-connect` **1.14.0** | pinned in manifests | latest stable; `1.15.0rc1` is a pre-release and is not used |
 
 The integration test uses a rolling `T0` so fixtures stay inside the 2-day
@@ -88,7 +88,7 @@ Run the API probe against any supported image:
 ```bash
 podman run --rm --network host -e PYTHONPATH=/src \
   -v "$PWD":/src:ro --entrypoint bash \
-  ghcr.io/home-assistant/home-assistant:2026.12.2 \
+  ghcr.io/home-assistant/home-assistant:2026.12.3 \
   -c 'python /src/scripts/check_ha_compat.py'
 ```
 

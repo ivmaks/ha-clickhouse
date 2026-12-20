@@ -1,7 +1,7 @@
 # Short demo
 
 A one-command read-path demo without manual UI setup: it starts ClickHouse 25.8
-and an official HA 2026.12.2 image, applies the overlay (or shim), creates test
+and an official HA 2026.12.3 image, applies the overlay (or shim), creates test
 entities and queries the same websocket APIs the frontend uses.
 
 ```bash

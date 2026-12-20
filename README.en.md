@@ -15,10 +15,10 @@ Supported Home Assistant: **2026.11.x and 2026.12.x**. The current release is
 backend release. See [`docs/en/compatibility.md`](docs/en/compatibility.md) and
 [`docs/en/known-issues.md`](docs/en/known-issues.md).
 
-| Install variant | HA 2026.11.2 | HA 2026.12.0 | HA 2026.12.2 |
-|---|---|---|---|
-| Overlay (HACS/manual backend + `overlay/recorder`) | ✅ live smoke | ✅ live smoke | ✅ live smoke |
-| Shim (`scripts/install.py --apply`) | ✅ live smoke | ✅ live smoke | ✅ live smoke |
+| Install variant | HA 2026.11.2 | HA 2026.12.0 | HA 2026.12.2 | HA 2026.12.3 |
+|---|---|---|---|---|
+| Overlay (HACS/manual backend + `overlay/recorder`) | ✅ live smoke | ✅ live smoke | ✅ live smoke | ✅ live smoke |
+| Shim (`scripts/install.py --apply`) | ✅ live smoke | ✅ live smoke | ✅ live smoke | ✅ live smoke |
 
 Compatible with ClickHouse **25.8.33.6, 26.4.5.143, 26.5.7.64, 26.8.66.20 LTS,
 26.10.3.7 and 26.11.21.36** and Python **3.13, 3.14 and 3.15**
@@ -42,7 +42,7 @@ Compatible with ClickHouse **25.8.33.6, 26.4.5.143, 26.5.7.64, 26.8.66.20 LTS,
 | Statistics / Energy (step-function job) | ✅ |
 | Circular mean (`measurement_angle`) | ✅ |
 | Recorder services (purge, import, adjust) | ✅ |
-| Logbook | ✅ live-verified on HA 2026.11.2 and 2026.12.2 (`logbook/get_events`, `logbook/get_action_calls`) |
+| Logbook | ✅ live-verified on HA 2026.11.2, 2026.12.2 and 2026.12.3 (`logbook/get_events`, `logbook/get_action_calls`) |
 | Downsampling 30 days + 5y TTL | ✅ |
 | `async_insert` support + startup warning | ✅ |
 

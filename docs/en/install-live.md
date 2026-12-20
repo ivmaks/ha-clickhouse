@@ -1,10 +1,10 @@
 # Installing in a live Home Assistant
 
-Tested with HA **2026.12.2 / 2026.12.0 / 2026.11.2** and ClickHouse **25.8.33.6 /
+Tested with HA **2026.12.3 / 2026.12.2 / 2026.12.0 / 2026.11.2** and ClickHouse **25.8.33.6 /
 26.4.5.143 / 26.5.7.64 / 26.8.66.20 LTS / 26.10.3.7 / 26.11.21.36**
 (deployed on 26.5.7.64). Both installation
 variants (overlay and shim) are verified live on 2026.11.2, 2026.12.0 and
-2026.12.2. The backend needs `clickhouse-connect==1.14.0` (installed from
+2026.12.3. The backend needs `clickhouse-connect==1.14.0` (installed from
 `manifest.json`; in shim mode install it manually). See
 [`known-issues.md`](known-issues.md) for limitations.
 
@@ -15,7 +15,7 @@ variants (overlay and shim) are verified live on 2026.11.2, 2026.12.0 and
 
 | Component | Requirement |
 |---|---|
-| Home Assistant | 2026.12.x / 2026.11.x (tested 2026.12.2 and 2026.11.2), Python 3.14.x (HA 2026.12 requires 3.14.2+) |
+| Home Assistant | 2026.12.x / 2026.11.x (tested 2026.12.3, 2026.12.2 and 2026.11.2), Python 3.14.x (HA 2026.12 requires 3.14.2+) |
 | ClickHouse | 25.8 LTS (tests), 26.4 / 26.5 / 26.8 LTS / 26.11 (integration test; deployed on 26.5.7.64) |
 | Resources | 2 vCPU / 4 GB RAM for a home install; disk size for the history volume and 5-year TTL |
 | Network | HA → CH over HTTP 8123 (or HTTPS); CH must not be public |

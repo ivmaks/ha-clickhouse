@@ -9,7 +9,7 @@ API `recorder`, `history`, `statistics` и `logbook`, поэтому он при
 | Серия HA | Статус | Проверено |
 |---|---|---|
 | 2026.11.x | поддерживается | живой read-path smoke overlay + shim, патчи и unit-тесты на 2026.11.2; приватные API не менялись в 2026.11.3 |
-| 2026.12.x | поддерживается | живой read-path smoke overlay + shim на 2026.12.0 и 2026.12.2 (официальные образы, Python 3.14.10) |
+| 2026.12.x | поддерживается | живой read-path smoke overlay + shim на 2026.12.0, 2026.12.2 и 2026.12.3 (официальные образы, Python 3.14.10) |
 | < 2026.11 | не поддерживается | не тестировалось, приватные API отличаются |
 
 Эталонное окружение — официальные образы HA. HA 2026.12.x требует Python
@@ -18,10 +18,10 @@ API `recorder`, `history`, `statistics` и `logbook`, поэтому он при
 
 ## Варианты установки
 
-| Вариант | Как ставится | HA 2026.11.2 | HA 2026.12.0 | HA 2026.12.2 |
-|---|---|---|---|---|
-| Overlay (HACS/ручной backend + `overlay/recorder`) | `custom_components/recorder_clickhouse` + вручную скопированный `custom_components/recorder` | ✅ live smoke | ✅ live smoke | ✅ live smoke |
-| Shim (`scripts/install.py --apply`) | Патчит встроенный `homeassistant/components/recorder/__init__.py`; нужен `clickhouse-connect` в окружении HA | ✅ live smoke | ✅ live smoke | ✅ live smoke |
+| Вариант | Как ставится | HA 2026.11.2 | HA 2026.12.0 | HA 2026.12.2 | HA 2026.12.3 |
+|---|---|---|---|---|---|
+| Overlay (HACS/ручной backend + `overlay/recorder`) | `custom_components/recorder_clickhouse` + вручную скопированный `custom_components/recorder` | ✅ live smoke | ✅ live smoke | ✅ live smoke | ✅ live smoke |
+| Shim (`scripts/install.py --apply`) | Патчит встроенный `homeassistant/components/recorder/__init__.py`; нужен `clickhouse-connect` в окружении HA | ✅ live smoke | ✅ live smoke | ✅ live smoke | ✅ live smoke |
 
 Оба варианта проверяются `./scripts/run_ha_smoke.sh` (`SMOKE_MODE=shim` для
 shim). HACS ставит только backend; overlay `recorder` копируется вручную
@@ -32,7 +32,7 @@ shim). HACS ставит только backend; overlay `recorder` копируе
 | Компонент | Проверено | Как |
 |---|---|---|
 | ClickHouse **25.8.33.6**, **26.4.5.143**, **26.5.7.64**, **26.8.66.20 LTS**, **26.10.3.7**, **26.11.21.36** | совместимо | интеграционный тест: DDL, downsampling, job статистики, history, импорт, adjustments, rename, TTL, drop partitions |
-| Python **3.13**, **3.14.10** (образ HA 2026.12.2), **3.14.11**, **3.15.3** | unit-тесты OK | локальный прогон и CI-матрица; HA 2026.12.x требует Python 3.14.2+ |
+| Python **3.13**, **3.14.10** (образы HA 2026.12.2/2026.12.3), **3.14.11**, **3.15.3** | unit-тесты OK | локальный прогон и CI-матрица; HA 2026.12.x требует Python 3.14.2+ |
 | `clickhouse-connect` **1.14.0** | закреплён в манифестах | последний стабильный релиз; `1.15.0rc1` — pre-release и не используется |
 
 Интеграционный тест берёт относительную дату `T0`, чтобы фикстуры попадали в
@@ -87,7 +87,7 @@ shim). HACS ставит только backend; overlay `recorder` копируе
 ```bash
 podman run --rm --network host -e PYTHONPATH=/src \
   -v "$PWD":/src:ro --entrypoint bash \
-  ghcr.io/home-assistant/home-assistant:2026.12.2 \
+  ghcr.io/home-assistant/home-assistant:2026.12.3 \
   -c 'python /src/scripts/check_ha_compat.py'
 ```
 

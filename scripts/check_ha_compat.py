@@ -5,7 +5,7 @@ Run it inside an official HA image, where the private recorder APIs exist:
 
     podman run --rm --network host -e PYTHONPATH=/src \
       -v "$PWD":/src:ro --entrypoint bash \
-      ghcr.io/home-assistant/home-assistant:2026.12.2 \
+      ghcr.io/home-assistant/home-assistant:2026.12.3 \
       -c 'python /src/scripts/check_ha_compat.py'
 
 Exit code 1 when a required patch did not apply.

@@ -5,7 +5,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-HA_IMAGE="${HA_IMAGE:-ghcr.io/home-assistant/home-assistant:2026.12.2}"
+HA_IMAGE="${HA_IMAGE:-ghcr.io/home-assistant/home-assistant:2026.12.3}"
 CH_IMAGE="${CH_IMAGE:-docker.io/clickhouse/clickhouse-server:25.8}"
 CH_PORT="${CH_PORT:-18123}"
 HA_PORT="${HA_PORT:-18125}"

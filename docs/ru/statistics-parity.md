@@ -143,6 +143,6 @@ Energy работает (state/sum); карточка статистики на 
 ## 8. Что не входит
 
 * Logbook реализован отдельно: адаптер `logbook_api.py` подменяет
-  `EventProcessor.get_events` и проверен live на HA 2026.11.2 и 2026.12.2.
+  `EventProcessor.get_events` и проверен live на HA 2026.11.2, 2026.12.2 и 2026.12.3.
 * Импортированные внешние статистики (`statistics_import`) уже plain и не
   пересчитываются job'ом.

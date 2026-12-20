@@ -174,7 +174,7 @@ History читает `states_all` (raw + 5m); после прореживани�
 
 Logbook: адаптер `logbook_api.py` (замена `EventProcessor.get_events`,
 12-колоночные строки из ClickHouse `states_all`/`events`); проверен live на HA
-2026.11.2 и 2026.12.2 (`logbook/get_events`, `logbook/get_action_calls`).
+2026.11.2, 2026.12.2 и 2026.12.3 (`logbook/get_events`, `logbook/get_action_calls`).
 
 ---
 

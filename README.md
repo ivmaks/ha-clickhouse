@@ -21,7 +21,7 @@
 
 Проверено на:
 
-* Home Assistant **2026.12.2** (полный старт в официальном образе), **2026.12.0**, **2026.11.2** и **2026.11.3** (совместимость по приватным API);
+* Home Assistant **2026.12.3** (полный старт в официальном образе), **2026.12.2**, **2026.12.0**, **2026.11.2** и **2026.11.3** (совместимость по приватным API);
 * ClickHouse **25.8.33.6 / 26.4.5.143 / 26.5.7.64 / 26.8.66.20 LTS / 26.10.3.7 / 26.11.21.36**;
 * Python **3.13 / 3.14 / 3.15**, `clickhouse-connect==1.14.0`.
 
@@ -147,7 +147,7 @@ flowchart LR
 | `recorder/import_statistics`, `adjust_sum_statistics`, `clear_statistics`, `change_statistics_unit` | ✅ | `statistics_import`, `statistics_adjustments`, `DELETE` |
 | Backup: `recorder.lock_database()` | ✅ | no-op (блокировка не нужна) |
 | unit conversion при чтении (`units` из WS) | ✅ | конвертер HA, если он есть для unit_class |
-| Logbook | ✅ | `logbook_api.py` подменяет `EventProcessor.get_events`, отдаёт 12-колоночные строки из ClickHouse; проверено live на 2026.11.2 и 2026.12.2 (`logbook/get_events`, `logbook/get_action_calls`) |
+| Logbook | ✅ | `logbook_api.py` подменяет `EventProcessor.get_events`, отдаёт 12-колоночные строки из ClickHouse; проверено live на 2026.11.2, 2026.12.2 и 2026.12.3 (`logbook/get_events`, `logbook/get_action_calls`) |
 
 ## 7. Ограничения и допущения (важно)
 
@@ -156,7 +156,7 @@ flowchart LR
    который ожидает штатный `humanify`. Ограничения: SQLAlchemy-`filters` не применяются
    (include/exclude уже на записи), `device_id` резолвится через entity registry,
    события для entity-scoped запросов отбираются по контексту/`entity_id`. Проверено
-   живым smoke-тестом на HA 2026.11.2 и 2026.12.2 (`scripts/run_ha_smoke.sh`), но
+   живым smoke-тестом на HA 2026.11.2, 2026.12.2 и 2026.12.3 (`scripts/run_ha_smoke.sh`), но
    адаптер версионно-зависим от `logbook/models.py` — после апгрейда HA прогоняйте smoke.
 2. **`sum` статистики** считается от первого бакета запрошенного окна (абсолютное значение
    смещено на константу, потому что значение счётчика до окна неизвестно). Energy использует
@@ -556,7 +556,7 @@ Parity-срез на дампе (1 час, все id): 5m `min/state` — **0 р
 (0=NONE, 1=ARITHMETIC, 2=CIRCULAR), чтение собирает `atan2`. Проверено
 интеграционным тестом (350° и 10° в одном бакете → ~0°, а не 180°).
 
-Живая проверка Logbook пройдена: `scripts/run_ha_smoke.sh` на HA 2026.11.2 и 2026.12.2.
+Живая проверка Logbook пройдена: `scripts/run_ha_smoke.sh` на HA 2026.11.2, 2026.12.2 и 2026.12.3.
 
 ## 12. Обновление Home Assistant
 

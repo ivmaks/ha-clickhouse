@@ -8,7 +8,7 @@ Assistant.
 
 | Area | 2026.12 change | What the backend does | Status |
 |---|---|---|---|
-| History streaming | `history/stream` uses `history.get_significant_states_serialized`; `history/history_during_period` still uses compressed `get_significant_states` | Both paths are implemented and checked live | ✅ verified on 2026.11.2, 2026.12.0, 2026.12.2 |
+| History streaming | `history/stream` uses `history.get_significant_states_serialized`; `history/history_during_period` still uses compressed `get_significant_states` | Both paths are implemented and checked live | ✅ verified on 2026.11.2, 2026.12.0, 2026.12.2, 2026.12.3 |
 | Database usage | New admin command `recorder/database_usage` and module `recorder.database_usage` | `database_usage_api.py` adapter reports ClickHouse table sizes/counts; command is skipped on HA < 2026.12 | ✅ verified live on 2026.12.x |
 | `recorder/info` | Waits on `RecorderData.db_connected` before answering | `ClickHouseRecorder` resolves the future when ClickHouse is ready | ✅ verified live |
 | Statistics metadata | `_StatisticsMetaManager.get_from_cache_threadsafe` is called on the event loop; `get_many` accepts positional `statistic_ids` | Thread-safe LRU cache (memory-only on the event loop), positionally compatible manager signatures, cache filled/updated by executors and writers | ✅ unit + live smoke |
