@@ -120,7 +120,6 @@ for example `2026.12.0.1` targets the HA 2026.12 series. See
 ### Changed
 
 * Verified live compatibility with Home Assistant **2026.12.3** (overlay and shim smoke: History, Logbook, statistics, `recorder/database_usage`, `recorder_clickhouse/status`; `check_ha_compat.py` passes). The CI `ha-smoke` matrix and default `run_ha_smoke.sh` image now include/use 2026.12.3.
-
 * Security hardening: docs now recommend revoking `SELECT ON system.query_log`
   (and `query_thread_log`) from the `ha` user; the backend only needs
   `system.parts`, `system.settings`, `system.tables` and `system.databases`.
