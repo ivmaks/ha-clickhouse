@@ -9,6 +9,8 @@ for example `2026.12.0.1` targets the HA 2026.12 series. See
 
 ## [Unreleased]
 
+## [2026.12.0.3] - 2026-12-20
+
 ### Added
 
 * Live shim smoke coverage: `SMOKE_MODE=shim ./scripts/run_ha_smoke.sh` runs
