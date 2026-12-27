@@ -11,7 +11,7 @@ overrides the core `recorder` integration and uses private APIs that can change
 without notice. Read the limitations before using it.
 
 Supported Home Assistant: **2026.11.x and 2026.12.x**. The current release is
-`2026.12.0.2`: the first three components name the HA series, the fourth is the
+`2026.12.0.4`: the first three components name the HA series, the fourth is the
 backend release. See [`docs/en/compatibility.md`](docs/en/compatibility.md) and
 [`docs/en/known-issues.md`](docs/en/known-issues.md).
 
@@ -20,8 +20,8 @@ backend release. See [`docs/en/compatibility.md`](docs/en/compatibility.md) and
 | Overlay (HACS/manual backend + `overlay/recorder`) | ✅ live smoke | ✅ live smoke | ✅ live smoke | ✅ live smoke |
 | Shim (`scripts/install.py --apply`) | ✅ live smoke | ✅ live smoke | ✅ live smoke | ✅ live smoke |
 
-Compatible with ClickHouse **25.8.33.6, 26.4.5.143, 26.5.7.64, 26.8.66.20 LTS,
-26.10.3.7 and 26.11.21.36** and Python **3.13, 3.14 and 3.15**
+Compatible with ClickHouse **25.8.33.6, 26.4.5.143, 26.5.7.64, 26.8.78.4 LTS,
+26.10.3.7, 26.11.32.9 and 26.12.9.19** and Python **3.13, 3.14 and 3.15**
 (`clickhouse-connect==1.14.0`).
 
 ## Documents
@@ -111,12 +111,12 @@ HA_IMAGE=ghcr.io/home-assistant/home-assistant:2026.11.2 ./scripts/run_ha_smoke.
 ## Releases
 
 Versions are `<HA_YEAR>.<HA_MONTH>.<HA_PATCH>.<RELEASE>`, for example
-`2026.12.0.2` (see [`docs/en/compatibility.md`](docs/en/compatibility.md)):
+`2026.12.0.4` (see [`docs/en/compatibility.md`](docs/en/compatibility.md)):
 
 ```bash
-python3 scripts/release.py 2026.12.0.2 --dry-run   # preview
-python3 scripts/release.py 2026.12.0.2             # bump, commit, tag
-git push origin main && git push origin 2026.12.0.2
+python3 scripts/release.py 2026.12.0.4 --dry-run   # preview
+python3 scripts/release.py 2026.12.0.4             # bump, commit, tag
+git push origin main && git push origin 2026.12.0.4
 ```
 
 The script requires a clean `main`, updates both `manifest.json` files and

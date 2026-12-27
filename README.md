@@ -22,10 +22,10 @@
 Проверено на:
 
 * Home Assistant **2026.12.3** (полный старт в официальном образе), **2026.12.2**, **2026.12.0**, **2026.11.2** и **2026.11.3** (совместимость по приватным API);
-* ClickHouse **25.8.33.6 / 26.4.5.143 / 26.5.7.64 / 26.8.66.20 LTS / 26.10.3.7 / 26.11.21.36**;
+* ClickHouse **25.8.33.6 / 26.4.5.143 / 26.5.7.64 / 26.8.78.4 LTS / 26.10.3.7 / 26.11.32.9 / 26.12.9.19**;
 * Python **3.13 / 3.14 / 3.15**, `clickhouse-connect==1.14.0`.
 
-Текущий релиз: `2026.12.0.2` — первые три части означают серию HA, четвёртая — номер
+Текущий релиз: `2026.12.0.4` — первые три части означают серию HA, четвёртая — номер
 релиза бэкенда (см. [`docs/ru/compatibility.md`](docs/ru/compatibility.md)).
 
 ## 1. Что заменено
@@ -126,7 +126,7 @@ flowchart LR
 | Файл                                          | Ключ               | Значение                                  | Зачем |
 | --------------------------------------------- | ------------------ | ----------------------------------------- | ----- |
 | `overlay/recorder/manifest.json`               | `domain`           | `recorder`                                | переопределение встроенной интеграции |
-|                                               | `version`          | `2026.12.0.2`                             | обязательно для custom-интеграций, см. [`docs/ru/compatibility.md`](docs/ru/compatibility.md) |
+|                                               | `version`          | `2026.12.0.4`                             | обязательно для custom-интеграций, см. [`docs/ru/compatibility.md`](docs/ru/compatibility.md) |
 |                                               | `requirements`     | `["clickhouse-connect==1.14.0"]`          | драйвер ставится до импорта overlay |
 |                                               | `dependencies`     | `["http", "websocket_api"]`               | те же, что у встроенного recorder |
 |                                               | `integration_type` | `system`                                  | системная интеграция |
@@ -574,9 +574,9 @@ Parity-срез на дампе (1 час, все id): 5m `min/state` — **0 р
 [`docs/ru/compatibility.md`](docs/ru/compatibility.md)).
 
 ```bash
-python3 scripts/release.py 2026.12.0.2 --dry-run   # что изменится
-python3 scripts/release.py 2026.12.0.2             # версии + коммит + тег
-git push origin main && git push origin 2026.12.0.2
+python3 scripts/release.py 2026.12.0.4 --dry-run   # что изменится
+python3 scripts/release.py 2026.12.0.4             # версии + коммит + тег
+git push origin main && git push origin 2026.12.0.4
 ```
 
 `scripts/release.py` требует чистого дерева на `main`, поднимает `version` в обоих

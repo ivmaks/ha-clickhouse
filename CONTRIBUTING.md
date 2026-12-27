@@ -52,7 +52,7 @@ ruff format --check .
 - Use Conventional Commits in English (`feat(scope): ...`, `fix(...)`, `docs:`,
   `ci:`, `chore(release): ...`).
 - Versions follow HA-aligned CalVer `<YYYY>.<MM>.<HA_PATCH>.<RELEASE>`, e.g.
-  `2026.12.0.2`. `scripts/release.py <version>` bumps manifests/pyproject,
+  `2026.12.0.4`. `scripts/release.py <version>` bumps manifests/pyproject,
   updates CHANGELOG, commits and creates an annotated tag; pushing is manual.
 - CI must be green (unit, integration, smoke matrix, migration, hassfest, HACS).
   Release notes follow `docs/release-notes-template.md`.

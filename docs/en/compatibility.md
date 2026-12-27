@@ -31,9 +31,9 @@ Both variants are checked by `./scripts/run_ha_smoke.sh` (set
 
 | Component | Verified | How |
 |---|---|---|
-| ClickHouse **25.8.33.6**, **26.4.5.143**, **26.5.7.64**, **26.8.66.20 LTS**, **26.10.3.7**, **26.11.21.36** | compatible | integration test: DDL, downsampling, statistics job, history, imports, adjustments, rename, TTL, partition drops |
+| ClickHouse **25.8.33.6**, **26.4.5.143**, **26.5.7.64**, **26.8.78.4 LTS**, **26.10.3.7**, **26.11.32.9**, **26.12.9.19** | compatible | integration test: DDL, downsampling, statistics job, history, imports, adjustments, rename, TTL, partition drops |
 | Python **3.13**, **3.14.10** (HA 2026.12.2/2026.12.3 images), **3.14.11**, **3.15.3** | unit tests OK | local runs and CI matrix; HA 2026.12.x requires Python 3.14.2+ |
-| `clickhouse-connect` **1.14.0** | pinned in manifests | latest stable; `1.15.0rc1` is a pre-release and is not used |
+| `clickhouse-connect` **1.14.0** | pinned in manifests | latest stable; `1.15.0rc2` is a pre-release and is not used |
 
 The integration test uses a rolling `T0` so fixtures stay inside the 2-day
 window of `backfill_statistics_meta()` and the test does not rot over time.

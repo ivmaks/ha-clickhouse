@@ -9,6 +9,18 @@ for example `2026.12.0.1` targets the HA 2026.12 series. See
 
 ## [Unreleased]
 
+### Changed
+
+* Compatibility matrix now covers ClickHouse **26.12.9.19**, **26.8.78.4 LTS**
+  and **26.11.32.9**; install guides updated accordingly.
+* `hacs.json` requires Home Assistant **2026.11.2**, matching the verified
+  minimum.
+
+### Fixed
+
+* README release and manifest-version references no longer lag behind the
+  actual manifests.
+
 ## [2026.12.0.3] - 2026-12-20
 
 ### Added
