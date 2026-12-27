@@ -39,7 +39,7 @@ class TestPackagingLayout(unittest.TestCase):
         hacs = json.loads((ROOT / "hacs.json").read_text(encoding="utf-8"))
         self.assertEqual(hacs["name"], "ClickHouse Recorder Backend")
         self.assertTrue(hacs["render_readme"])
-        self.assertEqual(hacs["homeassistant"], "2026.11.0")
+        self.assertEqual(hacs["homeassistant"], "2026.11.2")
         info = (ROOT / "info.md").read_text(encoding="utf-8")
         self.assertIn("overlay/recorder", info)
         self.assertIn("ClickHouse", info)
