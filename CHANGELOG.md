@@ -9,6 +9,8 @@ for example `2026.12.0.1` targets the HA 2026.12 series. See
 
 ## [Unreleased]
 
+## [2026.12.0.4] - 2026-12-28
+
 ### Changed
 
 * Compatibility matrix now covers ClickHouse **26.12.9.19**, **26.8.78.4 LTS**
